@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信誉分管控台 · 郑州联通</title><link rel="stylesheet" href="./static/style.css"><link rel="icon" href="./static/mark.svg">
+</head><body>
+<header><div class="wrap bar">
+<div class="brand"><img src="./static/mark.svg" width="36" alt="">信誉分管控台</div>
+<span class="unit">郑州联通 &nbsp; / &nbsp; 高质量考核</span><div class="space"></div>
+<div id="accountBar" hidden><span id="accountName"></span><button id="logout" type="button">退出登录</button></div>
+</div></header>
+<main class="wrap" id="main" hidden></main>
+<main id="loginPage">
+ <div class="loginCard">
+  <section class="intro">
+   <h1>信誉分高质量考核</h1>
+   <p>AI 可视化管控与查询系统</p>
+   <img src="./static/credit.svg" alt="">
+  </section>
+  <form id="loginForm" autocomplete="off" method="post">
+   <h2>账号登录</h2>
+   <p class="muted">选择演示账号，一键填写账号和密码</p>
+   <div class="demoList" role="group" aria-label="演示账号">
+    <button type="button" data-user="admin" data-demo="demo-01" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 11.5 11 14l5-5"/></svg>稽核管理员</button>
+    <button type="button" data-user="employee" data-demo="demo-02" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2q0-6 8-6t8 6v2"/></svg>员工·高效经理</button>
+    <button type="button" data-user="manager" data-demo="demo-03" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-4h14v4M12 8v4"/></svg>部门负责人</button>
+   </div>
+   <label for="username">账号</label>
+   <input id="username" type="text" required placeholder="演示账号或批次收件账号" autocomplete="off" autocapitalize="off" spellcheck="false">
+   <label for="password">密码</label>
+   <input id="password" type="password" required placeholder="演示密码或一次性登录码" autocomplete="off">
+   <p id="loginError" role="alert"></p>
+   <button type="submit" id="enter" class="primary">登录</button>
+  </form>
+ </div>
+</main>
+<footer class="wrap">郑州联通 &nbsp; · &nbsp; 32 号赛题　 /　 本机演示环境　 ·　 站内通知 · 不外发</footer>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog><div role="status" id="toast" hidden></div>
+<input type="file" id="files" multiple accept=".xlsx" hidden>
+<script src="./static/messages.js"></script>
+<script src="./static/app.js"></script></body></html>

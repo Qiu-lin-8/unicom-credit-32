@@ -1,0 +1,180 @@
+#noticeSearch{padding:8px 12px;border:1px solid #ccd7e6;border-radius:8px;width:min(320px,100%)}
+#noticeRows{max-height:58vh;overflow:auto;color:inherit}
+#noticeRows th{position:sticky;top:0}
+#noticeRows td:nth-child(3){white-space:normal;min-width:210px}
+#noticeRows td:nth-child(2){white-space:normal;min-width:145px;max-width:390px}
+#noticeRows td:nth-child(4),#noticeRows td:nth-child(3){line-height:2.1}
+#noticeRows td:nth-child(4) button{padding:0 4px;line-height:1.5}
+#modal:has(#sharedPlan){width:min(780px,94vw)}
+#sharedPlan fieldset{min-width:0;border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:12px}
+#sharedPlan select{display:block;width:100%;margin:8px 0}
+#sharedPlan label{display:block;padding:3px 0}
+#sharedPlan strong{overflow-wrap:anywhere}
+#noticeFile{display:block;max-width:100%;margin:12px 0}
+#notice p{margin:6px 0}
+*{box-sizing:border-box}
+:root{font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;color:#172947;background:#f4f7fc;--blue:#2057d4;--muted:#607087;--line:#e3e9f2;--green:#098567}
+body,h1,h2,h3,p{margin:0}h1{font-size:27px;letter-spacing:.3px}h2{font-size:18px}h3{font-size:16px}
+.wrap{width:min(1190px,92%);margin:auto}header{background:white;border-bottom:1px solid var(--line)}
+.bar,.row,.actions,.brand,header label,.tabs{display:flex;align-items:center;gap:12px}
+.row,.actions{flex-wrap:wrap}.bar{height:72px}.brand{font-size:21px;font-weight:700;gap:10px}
+.unit{border-left:1px solid #d4ddeb;padding-left:18px;margin-left:6px}
+.space{flex:1}.muted,small,footer,header label,.unit{color:var(--muted);font-size:13px}
+footer{padding:26px 0 38px;text-align:center}button,select,textarea,input{font:inherit;color:inherit}
+button,select{font-size:14px;cursor:pointer;border:1px solid #d6dfed;background:white;padding:8px 16px;border-radius:8px;font-weight:500;white-space:nowrap}
+button:hover,select:hover{border-color:var(--blue);color:var(--blue);background:#f7faff}button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+button.primary:hover{background:#1747ba}button:disabled{opacity:.55;cursor:wait}
+button.link{padding:3px 0;color:var(--blue);background:none;border:0}button.link:hover{text-decoration:underline}
+main{min-height:70vh;padding:28px 0 10px}.heading{margin-bottom:22px;gap:8px 16px}
+.heading p{margin-top:3px}.card,.metric{border:1px solid var(--line);border-radius:14px;background:white;box-shadow:0 3px 10px #233c7004;min-width:0}
+.card{padding:23px 25px}.grid{display:grid;gap:16px;margin-bottom:18px}.four{grid-template-columns:repeat(4,1fr)}
+.two{grid-template-columns:1fr 1fr}.split{grid-template-columns:minmax(0,1.92fr) minmax(320px,1fr);align-items:start}
+.metric{padding:20px 22px}.metric strong,.value{display:block;font:650 30px/1.4 "Segoe UI",sans-serif;margin:4px 0}
+.metric strong small{margin-left:6px;font-weight:400}.metric .muted{font-size:14px}
+.green{color:var(--green)}.orange{color:#b95d0b}.blue{color:var(--blue)}
+.tag{display:inline-block;font-size:12px;padding:3px 9px;line-height:1.6;border-radius:6px;background:#edf3ff;color:#285aca;white-space:nowrap}
+.tag.green{color:#007957;background:#e2f7ef}.tag.orange{background:#fff2dc;color:#a6530c}
+.tag.gray{background:#f0f3f8;color:#546481}.tabs{gap:30px;overflow:auto;border-bottom:1px solid var(--line);margin:0 0 18px}
+.tabs button{background:none;padding:0 0 15px;border:0;border-radius:0;font-size:16px;color:#53637c;border-bottom:3px solid transparent}
+.tabs .active{font-weight:700;color:var(--blue);border-color:var(--blue)}
+.notice,.note,.answer{padding:14px 16px;border-radius:9px;background:#eff5ff;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.notice{background:#fff6e6;color:#8c4b11}.ok{background:#e9f9f3;color:#067353}.mt{margin-top:16px}.mb{margin-bottom:16px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+th,td{padding:14px 12px;border-bottom:1px solid #ebeff5;white-space:nowrap}
+td.wrapcell{white-space:normal;min-width:85px}th{background:#f6f8fc;color:#62728a;font-weight:500;font-size:13px}
+td:last-child,th:last-child{text-align:right}tr:last-child td{border:0}tbody tr:hover{background:#f8fbff}
+.tabs~.scroll :is(td,th):last-child{text-align:left}
+.drop{min-height:255px;border:2px dashed #bfd1f6;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:#f6f9ff;gap:12px}
+.drop.over{border-color:var(--blue)}.drop svg{color:var(--blue)}.empty{text-align:center;padding:48px 0;color:var(--muted)}
+.hero{background:linear-gradient(115deg,#153eac,#2265e5);color:white;position:relative;overflow:hidden;border:0}
+.hero:before,.hero:after{content:"";position:absolute;pointer-events:none;right:-85px;top:-132px;width:300px;height:300px;border:32px solid #ffffff0b;border-radius:50%}
+.hero:after{top:-99px;right:-55px;width:239px;height:239px;border-width:25px}
+.hero .value{font-size:47px;line-height:1.2}.hero small{color:#deebff}.hero .tag{background:#ffffff22;color:white}.hero .tag.orange{background:#ffebca;color:#963900}
+.hero .row{position:relative;z-index:1}.snapshot{display:flex;gap:30px;margin:9px 0}
+.snapshot>div{flex:1}.snapshot>div+div{border-left:1px solid var(--line);padding-left:22px}
+.ai{border-top:3px solid #386de3}.spark{color:var(--blue);margin-right:7px;font-size:21px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.chips button{font-size:13px;color:#234eac;border-color:#d8e4fa;padding:6px 10px;background:#f6f9ff;white-space:normal}
+textarea{resize:vertical;width:100%;padding:12px;border-radius:9px;border:1px solid #ccd7e6;background:#fff;display:block;min-height:83px;font-size:14px}
+textarea:focus,select:focus{outline:2px solid #9ab8ff}.answer{margin-top:15px}.answer button{margin-right:12px}
+dialog{padding:25px;border:0;color:inherit;border-radius:16px;width:min(620px,94vw);max-height:90vh;box-shadow:0 24px 90px #0f254935}
+dialog::backdrop{background:#11234066;backdrop-filter:blur(2px)}.close{padding:0 9px;font-size:22px;border:0;color:var(--muted)}
+dialog .actions{justify-content:flex-end;margin-top:18px}dialog p{overflow-wrap:anywhere;white-space:pre-line}
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:7px;max-height:180px;overflow:auto;margin-top:10px}
+.phones span{font:14px monospace;background:#f1f5fa;padding:7px;text-align:center;border-radius:5px}
+#toast{position:fixed;z-index:12;bottom:32px;left:50%;transform:translateX(-50%);background:#182f54;color:white;padding:12px 22px;border-radius:10px;width:max-content;max-width:90%}
+.track{height:10px;background:#eff3fa;border-radius:20px;overflow:hidden;margin:9px 0 18px}.track i{display:block;background:#3570e8;height:100%;border-radius:20px}
+details summary{cursor:pointer;color:var(--blue);font-size:14px}.files{font-size:13px;color:#52647f;overflow-wrap:anywhere}
+.files+.scroll td:nth-child(2){white-space:normal;min-width:200px;max-width:360px;overflow-wrap:anywhere}
+#eventRows td:last-child,#eventRows th:last-child{text-align:left;min-width:165px}
+#modal:has(.mailDirectory){width:min(680px,94vw)}
+.mailScope{padding:9px 14px;border-radius:8px;background:#eff5ff;color:#204f9f;font-size:14px;margin-bottom:12px}
+.mailTools,.mailList>:is(label,div),.mailHistory summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mailTools{margin:12px 0}
+.mailTools b,.mailList button,.mailHistory small{margin-left:auto}
+#mailEdit label{font-size:14px;font-weight:500}
+#mailTitle,.mailDirectory input[type=search]{display:block;width:100%;padding:9px 12px;border:1px solid #ccd7e6;border-radius:8px;font-size:14px}
+#mailTitle{margin:4px 0 10px}
+#mailText{margin-top:4px}
+.mailList{max-height:154px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:7px 0}
+.mailList>:is(label,div){padding:7px 10px;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.mailList>:last-child{border:0}
+.mailList label{cursor:pointer}
+.mailList label:hover,.mailList label:has(:checked){background:#f1f6ff}
+.mailList input{width:16px;height:16px;accent-color:var(--blue)}
+.mailList span{flex:1;min-width:140px}
+#mailDelivered .mailList,#mailTargets .mailList{max-height:220px}
+#inbox{padding:15px 22px}
+.mailHistory{max-height:310px;overflow:auto}
+.mailHistory summary{cursor:pointer;overflow-wrap:anywhere;padding:10px 0 4px}
+.mailHistory summary:before{content:"▸"}
+.mailHistory details[open] summary:before{content:"▾"}
+.mailBody,.mailHistory p{background:#f6f8fc;border-radius:9px;padding:12px 15px;overflow-wrap:anywhere;margin:7px 0;font-size:14px}
+.mailBody p,.mailHistory p{white-space:pre-wrap}
+.mailBody p{margin-top:8px}
+@media(max-width:960px){.split{grid-template-columns:1fr}.four{grid-template-columns:1fr 1fr}.unit{display:none}.card{padding:18px}}
+@media(max-width:680px){.two{grid-template-columns:1fr}.bar{gap:4px}.brand{font-size:16px;gap:5px}.brand svg{width:27px}header label{font-size:0;gap:0}select{padding:7px;font-size:13px;max-width:160px}.metric{padding:12px}.metric strong{font-size:24px}.grid{gap:10px}.tabs{gap:19px}.tabs button{font-size:14px}h1{font-size:22px}.heading .space{display:none}.heading{justify-content:space-between}.actions{gap:7px}button{padding:8px 11px}.wrap{width:94%}main{padding-top:18px}}
+#accountBar:not([hidden]){display:flex;align-items:center;gap:16px;font-size:14px}
+#loginPage:not([hidden]){display:grid;place-items:center;min-height:calc(100dvh - 150px);padding:32px 0}
+.loginCard{width:min(965px,92%);display:grid;grid-template-columns:45% 55%;background:#fff;box-shadow:0 18px 62px #173c8014;border-radius:24px;overflow:hidden;border:1px solid #dfe8fa}
+.intro{color:#fff;position:relative;overflow:hidden;background:radial-gradient(ellipse at 85% 59%,#408afa 0%,transparent 64%),linear-gradient(145deg,#133d9c,#1f5bde 65%,#184bcc);padding:55px 10% 0;min-height:460px}
+.intro h1{font-size:clamp(26px,3vw,34px);letter-spacing:1px}
+.intro p{margin-top:4px;color:#dfedff;font-size:20px;letter-spacing:1px}
+.intro img{position:absolute;width:100%;left:0;bottom:3%}
+#loginForm{padding:42px clamp(30px,4.1vw,58px) 46px;min-width:0}
+#loginForm h2{font-size:27px;margin-bottom:4px}
+#loginForm .muted{font-size:14px}
+.demoList{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:10px;margin:19px 0 22px}
+.demoList button{display:grid;justify-items:center;gap:6px;padding:12px 2px;font-size:14px;color:#294260;background:#f8faff;border:1px solid #e0e7f3;border-radius:10px}
+.demoList svg{width:23px;height:23px;stroke:var(--blue);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.demoList button:is(:hover,[aria-pressed=true]){border-color:var(--blue);color:var(--blue);background:#edf4ff}
+.demoList button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--blue)}
+#loginForm label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+#loginForm input{width:100%;padding:10px 14px;border:1px solid #ced9e9;border-radius:8px;background:white}
+#loginForm input::placeholder{color:#899ab0}
+#loginForm input:focus{outline:3px solid #e4edff;border-color:var(--blue)}
+#loginError{font-size:13px;color:#be3220;min-height:32px;padding-top:4px}
+#enter{width:100%;font-size:16px;font-weight:600;line-height:30px;letter-spacing:4px}
+@media(max-width:840px){
+ .loginCard{width:min(510px,92%);display:block}
+ .intro{min-height:0;padding:22px 7%}
+ .intro h1{font-size:23px}.intro p{font-size:15px}
+ .intro img{width:145px;left:auto;right:-6px;bottom:-6px}
+ #loginForm{padding:24px 7% 30px}
+ .demoList{gap:6px}.demoList button{font-size:13px}
+}
+@media(max-width:480px){
+ #accountBar:not([hidden]){font-size:12px;gap:6px}
+ #accountBar button{padding:6px 9px;font-size:12px}
+ .brand{font-size:15px;gap:6px}.brand img{width:28px}
+ .intro img{width:105px;bottom:4px}.intro h1{font-size:21px}
+ #loginPage:not([hidden]){padding:20px 0;min-height:calc(100dvh - 134px)}
+ #loginForm{padding:20px 5% 24px}
+ #loginForm h2{font-size:22px}
+ .demoList button{font-size:12px;white-space:normal}
+}
+.myDeductions{margin:24px 0 20px}
+.myDeductions .mb{margin-bottom:12px}
+.kinds{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}
+.deductionCard{--tint:#eaf1ff;--accent:#2057d4;display:flex;align-items:center;gap:12px;min-width:0;padding:22px;border-radius:14px;border-color:var(--line);box-shadow:0 3px 10px #233c7004}
+.deductionCard[data-id=own]{--tint:#e0f6f3;--accent:#087d70}
+.deductionCard[data-id=audit]{--tint:#fff1df;--accent:#b45d0c}
+.deductionCard:is(:hover,[aria-expanded=true]){border-color:var(--accent);color:var(--accent);background:white}
+.deductionCard[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--accent)}
+.deductionCard:focus-visible{outline:3px solid #a8c1ff;outline-offset:3px}
+.deductionCard svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.kindIcon{color:var(--accent);background:var(--tint);padding:10px;display:flex;border-radius:12px}
+.kindName{font-size:16px;font-weight:600}
+.deductionCard strong{font:650 28px/1.3 "Segoe UI",sans-serif;margin-left:auto;color:var(--accent)}
+.deductionCard .kindArrow{width:17px;color:var(--muted);flex-shrink:0}
+.deductionCard[aria-expanded=true] .kindArrow{transform:rotate(180deg)}
+.deductionItem{border-top:1px solid var(--line);padding:18px 0 6px;margin-top:14px;overflow-wrap:anywhere}
+.deductionItem .row+.row{margin-top:6px}
+.deductionItem .fileLabel{font-size:14px;margin:6px 0;color:#40597c}
+.deductionItem .phones{grid-template-columns:repeat(auto-fill,minmax(116px,1fr))}
+@media(min-width:961px){
+ .employeeQA .ai{display:grid;grid-template-columns:1fr 1.2fr;column-gap:28px;align-content:start}
+ .employeeQA :is(h2,small,.chips){grid-column:1}
+ .employeeQA textarea{grid-column:2;grid-row:1/4}
+ .employeeQA .row{grid-column:2;margin-top:8px}
+ .employeeQA #answer{grid-column:1/-1}
+}
+@media(max-width:1000px){
+ .deductionCard{padding:14px;gap:8px}
+ .kindIcon{padding:7px}
+ .kindName{font-size:14px}
+ .deductionCard strong{font-size:22px}
+}
+@media(max-width:800px){
+ .deductionCard{display:grid;grid-template-columns:1fr auto;justify-items:start;gap:4px;padding:13px 10px}
+ .kindIcon{display:none}
+ .deductionCard strong{margin:0;grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;text-align:left}
+ .deductionCard .kindArrow{grid-area:1/2;width:14px}
+ .myDeductions .row{gap:5px 10px}
+ .myDeductions>.row small{width:100%}
+}
+@media(max-width:380px){
+ .kinds{gap:6px}
+ .deductionCard{padding:10px 7px}
+ .kindName{font-size:13px}
+ .deductionCard strong{font-size:19px}
+}
