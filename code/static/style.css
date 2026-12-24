@@ -61,6 +61,18 @@ dialog::backdrop{background:#11234066;backdrop-filter:blur(2px)}.close{padding:0
 dialog .actions{justify-content:flex-end;margin-top:18px}dialog p{overflow-wrap:anywhere;white-space:pre-line}
 .phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:7px;max-height:180px;overflow:auto;margin-top:10px}
 .phones span{font:14px monospace;background:#f1f5fa;padding:7px;text-align:center;border-radius:5px}
+.phones.lineChoices{grid-template-columns:1fr;max-height:228px;gap:5px}
+.lineChoices label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;border:1px solid var(--line);border-radius:8px}
+.lineChoices label:has(input:enabled){cursor:pointer}
+.lineChoices label:has(input:checked){border-color:#3662cf;background:#eef4ff}
+.lineChoices input,.lineSelectBar input{width:17px;height:17px;accent-color:var(--blue)}
+.lineSelectBar{margin-top:8px;padding:0 10px;background:#f1f5ff;border-radius:8px}
+.lineSelectBar label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:14px;padding:9px 0}
+.lineChoices b{margin-left:auto;font-size:14px}
+.lineChoices label.handled{background:#f7f9fb}
+.lineChoices label span{white-space:nowrap;background:transparent;padding:4px}
+#wholeForm{display:block;border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+#wholeForm[hidden],#selectedForm[hidden]{display:none}
 #toast{position:fixed;z-index:12;bottom:32px;left:50%;transform:translateX(-50%);background:#182f54;color:white;padding:12px 22px;border-radius:10px;width:max-content;max-width:90%}
 .track{height:10px;background:#eff3fa;border-radius:20px;overflow:hidden;margin:9px 0 18px}.track i{display:block;background:#3570e8;height:100%;border-radius:20px}
 details summary{cursor:pointer;color:var(--blue);font-size:14px}.files{font-size:13px;color:#52647f;overflow-wrap:anywhere}
@@ -97,8 +109,7 @@ details summary{cursor:pointer;color:var(--blue);font-size:14px}.files{font-size
 #loginPage:not([hidden]){display:grid;place-items:center;min-height:calc(100dvh - 150px);padding:32px 0}
 .loginCard{width:min(965px,92%);display:grid;grid-template-columns:45% 55%;background:#fff;box-shadow:0 18px 62px #173c8014;border-radius:24px;overflow:hidden;border:1px solid #dfe8fa}
 .intro{color:#fff;position:relative;overflow:hidden;background:radial-gradient(ellipse at 85% 59%,#408afa 0%,transparent 64%),linear-gradient(145deg,#133d9c,#1f5bde 65%,#184bcc);padding:55px 10% 0;min-height:460px}
-.intro h1{font-size:clamp(26px,3vw,34px);letter-spacing:1px}
-.intro p{margin-top:4px;color:#dfedff;font-size:20px;letter-spacing:1px}
+.intro h1{font-size:clamp(30px,3.5vw,42px);letter-spacing:2px;text-align:center}
 .intro img{position:absolute;width:100%;left:0;bottom:3%}
 #loginForm{padding:42px clamp(30px,4.1vw,58px) 46px;min-width:0}
 #loginForm h2{font-size:27px;margin-bottom:4px}
@@ -117,7 +128,7 @@ details summary{cursor:pointer;color:var(--blue);font-size:14px}.files{font-size
 @media(max-width:840px){
  .loginCard{width:min(510px,92%);display:block}
  .intro{min-height:0;padding:22px 7%}
- .intro h1{font-size:23px}.intro p{font-size:15px}
+ .intro h1{font-size:23px;text-align:left}
  .intro img{width:145px;left:auto;right:-6px;bottom:-6px}
  #loginForm{padding:24px 7% 30px}
  .demoList{gap:6px}.demoList button{font-size:13px}
@@ -134,6 +145,18 @@ details summary{cursor:pointer;color:var(--blue);font-size:14px}.files{font-size
 }
 .myDeductions{margin:24px 0 20px}
 .myDeductions .mb{margin-bottom:12px}
+.deductionTotal{font-size:14px;display:inline-flex;align-items:baseline;gap:7px;color:#465d81}
+.deductionTotal b{font-size:21px;color:#2057d4;font-variant-numeric:tabular-nums}
+.totalsRow h2{padding-right:14px;border-right:1px solid var(--line)}
+.periodSwitch,.monthBounds{display:inline-flex;align-items:center}
+.periodSwitch{background:#e9eff9;border-radius:10px;padding:3px;gap:2px}
+.periodSwitch button{padding:6px 14px;background:transparent;color:#4c6284;border:0;border-radius:7px}
+.periodSwitch button[aria-pressed=true]{background:white;color:#2057d4;box-shadow:0 1px 5px #233c701a;font-weight:600}
+.monthBounds{gap:9px;font-size:14px;color:var(--muted)}
+.monthBounds select{padding:7px 10px;color:#1b365c}
+.kindCaption{display:grid;gap:2px;text-align:left}
+.kindCaption small{font-size:12px;color:var(--accent)}
+.employeeQA .answer button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
 .kinds{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}
 .deductionCard{--tint:#eaf1ff;--accent:#2057d4;display:flex;align-items:center;gap:12px;min-width:0;padding:22px;border-radius:14px;border-color:var(--line);box-shadow:0 3px 10px #233c7004}
 .deductionCard[data-id=own]{--tint:#e0f6f3;--accent:#087d70}
@@ -165,6 +188,16 @@ details summary{cursor:pointer;color:var(--blue);font-size:14px}.files{font-size
  .deductionCard strong{font-size:22px}
 }
 @media(max-width:800px){
+ .myDeductions .totalsRow{display:grid;grid-template-columns:1fr auto;gap:4px}
+ .totalsRow h2{border:0}
+ .totalsRow .space{display:none}
+ .totalsRow button{grid-row:1/3;grid-column:2}
+ .deductionTotal{font-size:13px;gap:4px}
+ .deductionTotal b{font-size:18px}
+ .monthBounds{gap:6px;max-width:100%}
+ .monthBounds select{min-width:0;padding:7px}
+ .myDeductions .deductionFilter{gap:8px}
+ .myDeductions .deductionFilter .space{display:none}
  .deductionCard{display:grid;grid-template-columns:1fr auto;justify-items:start;gap:4px;padding:13px 10px}
  .kindIcon{display:none}
  .deductionCard strong{margin:0;grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;text-align:left}

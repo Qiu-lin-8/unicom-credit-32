@@ -94,7 +94,9 @@ def run(folder):
             expect(a.locator("#main")).not_to_contain_text("发布核对版")
             expect(a.locator("#main")).to_contain_text("当前生效")
             expect(e.locator(".hero .value")).to_have_text("61.9")
-            expect(m.locator(".metric strong").first).to_have_text("3分")
+            expect(m.locator(".teamDirectory .row b")).to_have_text("3 分")
+            m.locator(".nameLink").click()
+            expect(m.locator("#teamTotal")).to_have_text("3 分")
             def put(data):
                 a.get_by_role("button",name="上传表格").click()
                 expect(a.locator("dialog")).to_contain_text("立即生效")
@@ -105,6 +107,9 @@ def run(folder):
                 assert upload_result.value.ok,upload_result.value.text()[:200]
                 expect(a.locator("dialog")).not_to_be_visible()
             put(changed_book(3))
+            expect(m.locator(".heading")).to_contain_text("批次 #3")
+            expect(m.locator(".teamDirectory .row b")).to_have_text("3 分")
+            expect(m.locator("#teamTotal")).to_have_count(0)
             expect(a.locator(".heading")).to_contain_text("批次 #3")
             expect(e.locator(".heading")).to_contain_text("批次 #3")
             expect(e.locator(".hero .value")).to_have_text("61.9")
@@ -119,9 +124,9 @@ def run(folder):
             assert post("b/3/records/4/resolve",dict(decision="cancel",opinion="重复")).status_code==409
             put(changed_book(5))
             expect(a.locator(".metric strong").first).to_have_text("13.8分")
-            expect(m.locator(".metric strong").first).to_have_text("5分")
+            expect(m.locator(".teamDirectory .row b")).to_have_text("5 分")
             expect(e.locator(".heading")).to_contain_text("批次 #4")
-            expect(e.locator(".hero")).to_contain_text("有效扣分5 分")
+            expect(e.locator("#deductionTotal")).to_have_text("5 分")
             e.locator('.deductionCard[data-id="audit"]').click()
             e.locator('[data-act="object"][data-id="3"]').click()
             e.fill("#reason","新批次本人异议")
@@ -135,7 +140,8 @@ def run(folder):
             a.get_by_role("button",name="发布正式结果").click()
             expect(a.locator("dialog")).not_to_be_visible()
             e.reload()
-            expect(e.locator("#main")).to_contain_text("复核通过，维持")
+            e.locator('.deductionCard[data-id="audit"]').click()
+            expect(e.locator("#categoryDetail")).to_contain_text("复核通过，维持")
             assert not errors,errors
             browser.close()
         finally:
@@ -146,6 +152,7 @@ def run(folder):
         assert new[:len(old)]==old
     assert not any(r[3] in ("发布核对版","发送站内通知") for r in after[2])
     assert upload(changed_book(0,exclude=True),4).status_code==200
+    assert post("b/5/team",{},manager).json["people"]==[]
     assert not read("b/5/overview",staff)["rows"] and read("b/5/overview",manager)["total"]==0
     assert post("b/5/records/1/submit",dict(kind="appeal",reason="其他"),staff).status_code==403
     assert upload(changed_book(6),5).status_code==200

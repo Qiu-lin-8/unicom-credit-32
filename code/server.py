@@ -17,8 +17,11 @@ from zipfile import BadZipFile, ZipFile
 from flask import Flask, abort, g, request, send_file
 from itsdangerous import BadSignature, URLSafeSerializer
 from werkzeug.exceptions import HTTPException
-from importer import KINDS, parse_sources, combine, assemble, AUDIT, SOCIAL, OWN, OWN_KEYS, PENDING, clean, scene_name
+import department
+from importer import EMPLOYEE_CATEGORIES, KINDS, parse_sources, combine, assemble, AUDIT, SOCIAL, OWN, OWN_KEYS, PENDING, clean, scene_name
 from assistant_ai import aggregate, explain, mapping_advice, review_advice
+import line_appeals
+from employee_export import make_workbook
 
 BASE = Path(__file__).resolve().parents[1]
 app = Flask(__name__)
@@ -27,11 +30,6 @@ app.config.update(MAX_CONTENT_LENGTH=20*1024**2, DB=BASE/"data"/"credit.sqlite",
 app.json.ensure_ascii = False
 # These public demo values are also used by the login form's one-click fill buttons.
 DEMO_ACCOUNTS = {"admin": "demo-01", "employee": "demo-02", "manager": "demo-03"}
-EMPLOYEE_CATEGORIES = {
-    "social": (SOCIAL, "社会渠道"),
-    "own": (OWN, "自有渠道"),
-    "audit": (AUDIT, "稽核处罚"),
-}
 sessions = {}
 inbox_codes = {}
 session_lock = Lock()
@@ -66,6 +64,7 @@ def init():
         sessions.clear()
         inbox_codes.clear()
     payload.cache_clear()
+    legacy_material.cache_clear()
 
 def now():
     return datetime.now().isoformat(timespec="seconds", sep=" ")
@@ -77,7 +76,7 @@ def deny():
     g.db.rollback()
     g.db.execute("INSERT INTO denials VALUES(?,?,?)", (now(), g.role, request.endpoint))
     g.db.commit()
-    abort(403, "超出权限。员工只能查看本人记录，负责人只能查看授权部门汇总，发布仅限稽核管理员。")
+    abort(403, "超出权限。员工只能查看本人记录，负责人仅可只读查询授权部门，发布仅限稽核管理员。")
 
 def require(*roles):
     if g.role not in roles:
@@ -108,7 +107,11 @@ def authorize():
     if g.mailbox and request.endpoint not in ("state", "inbox", "logout"):
         deny()
     allowed = {"events":{"before"}, "overview":{"period","summary"}, "ask":{"period"},
-               "category_rows":{"period"}}
+               "category_rows":{"period"}, "employee_export":{"period"}, "summary":{"caseId"}}
+    if g.role == "employee" and request.endpoint in ("overview","category_rows","employee_export","ask"):
+        allowed[request.endpoint].update(("all","from","to"))
+        if request.endpoint == "overview":
+            allowed["overview"].add("scorePeriod")
     if request.args.keys() - allowed.get(request.endpoint, set()):
         deny()
     writes = ("submit", "resolve", "upload_notice", "share_notice", "unshare_notice", "send_notification")
@@ -120,9 +123,39 @@ def authorize():
         g.data = payload(g.active)
         g.person = g.data["demo"]
         g.dept = g.data["department"]
-        g.period = request.args.get("period", "202607" if "202607" in g.data["months"] else g.data["demo_period"])
-        if g.period not in g.data["months"]:
+        select_periods()
+
+
+def select_periods():
+    args = request.args
+    if any(len(args.getlist(k))>1 for k in ("period","from","to","all","scorePeriod")):
+        abort(400,"账期参数不能重复。")
+    if "all" in args and (args["all"]!="1" or any(k in args for k in ("from","to","period"))):
+        abort(400,"全部月份不能同时指定单月或区间。")
+    if (g.role=="employee" and request.endpoint in ("overview","category_rows","employee_export","ask")
+            and not any(k in args for k in ("period","from","to"))):
+        months = sorted({r["period"] for r in visible_rows(g.data)})
+        if months:
+            g.range_filter = True
+            g.start,g.end = months[0],months[-1]
+            g.period = args.get("scorePeriod","202607" if "202607" in months else g.end)
+            if g.period not in months:
+                abort(400,"请选择本人有记录的得分月份。")
+            return
+    g.range_filter = "from" in args or "to" in args
+    if g.range_filter:
+        g.start, g.end = args.get("from"), args.get("to")
+        if not g.start or not g.end or "period" in args or g.start > g.end:
+            abort(400,"请同时选择起止月份，起始月份不能晚于结束月份。")
+        months = {r["period"] for r in visible_rows(g.data)}
+        g.period = args.get("scorePeriod","202607" if "202607" in months else g.end)
+        if not {g.start,g.end,g.period} <= months:
+            abort(400,"请选择本人有记录的账期。")
+    else:
+        g.period = args.get("period", "202607" if "202607" in g.data["months"] else g.data["demo_period"])
+        if "scorePeriod" in args or g.period not in g.data["months"]:
             abort(400, "请选择已导入的账期。")
+        g.start = g.end = g.period
 
 @app.after_request
 def headers(response):
@@ -193,7 +226,22 @@ def logout():
 
 @lru_cache(maxsize=2)
 def payload(bid):
-    return json.loads(one("SELECT payload FROM batches WHERE id=?", bid)[0])
+    digest, raw = one("SELECT digest, payload FROM batches WHERE id=?", bid)
+    data = json.loads(raw)
+    # A local demo selection must never resolve the same P-number in another import.
+    selection = Path(app.config["DB"]).with_suffix(".employee.json")
+    if selection.is_file():
+        target = json.loads(selection.read_text(encoding="utf-8"))
+        if bid == target["batch"] and digest == target["digest"]:
+            matches = [r for r in data["rows"] if r["person"] == target["person"]
+                       and r["row"] == target["sourceRow"] and assigned(r)]
+            if len(matches) != 1:
+                abort(409,"演示账号与批次记录不一致，请核对本机绑定。")
+            anchor = matches[0]
+            data.update(demo=anchor["person"], demo_row=anchor["id"], demo_period=anchor["period"])
+            # Use the selected source row for the next import, including on legacy batches.
+            data.pop("employee_key", None)
+    return data
 
 def active_batch():
     # Earlier versions could leave a newer, unapproved draft in the same database.
@@ -244,6 +292,11 @@ def state():
             result["preview"] = preview(g.active)
             result["queue"] = [dict(row) for row in g.db.execute(
                 "SELECT rid,submitted,published FROM actions WHERE batch=? AND reason IS NOT NULL ORDER BY published IS NOT NULL, submitted DESC", (g.active,))]
+            for cases in line_appeals.grouped(g.active).values():
+                for case in cases:
+                    result["queue"].append({k:case[k] for k in ("rid","caseId","submitted","published","amount")}
+                                           | {"count":len(case["items"])})
+            result["queue"].sort(key=lambda a:(not a["published"],a["submitted"]),reverse=True)
     return result
 
 def write_event(event, bid, rid=None, detail=""):
@@ -422,6 +475,30 @@ def local_files():
     return files
 
 
+@lru_cache(maxsize=1)
+def legacy_material(bid):
+    # Recover missing detail references and export metadata only from identical inputs.
+    digest = one("SELECT digest FROM batches WHERE id=?",bid)[0]
+    try:
+        files = local_files()
+        if fingerprint(files) != digest:
+            return {},None
+        sources = parse_sources(files)
+        rebuilt = assemble(sources)["rows"]
+    except (HTTPException, ValueError, BadZipFile, KeyError, TypeError, OSError, SyntaxError, IndexError):
+        return {},None
+    original = payload(bid)["rows"]
+    fields = ("id","row","sheet","person","period","category","item","points","units","status","evidence","dept","file")
+    if len(original) != len(rebuilt):
+        return {},None
+    return {a["id"]:b for a,b in zip(original,rebuilt)
+            if assigned(a) and all(a[k] == b[k] for k in fields)},sources
+
+
+def legacy_rows(bid):
+    return legacy_material(bid)[0]
+
+
 def prior_sources(latest, incoming, full_digest):
     if latest is None:
         return {}
@@ -546,9 +623,10 @@ def prepare(files, mode, expected=None):
                         VALUES(?,?,?,?,?,?,?)""",
                       ((bid,matches[a["rid"]],a["reason"],a["submitted"],a["opinion"],a["refund"],a["published"])
                        for a in kept))
+    carried = line_appeals.carry(latest,bid,matches,d["rows"])
     result = preview(bid, d)
     event = "载入本机四表" if request.endpoint == "samples" else "上传表格"
-    finish(event, bid, detail="导入生效 · " + d["change"])
+    finish(event, bid, detail="导入生效 · " + d["change"] + (f" · 沿用明细申请 {carried} 笔" if carried else ""))
     return {"active":bid, "preview":result, "published":stamp}
 
 
@@ -566,14 +644,23 @@ def samples():
     return prepare(local_files(), "full", (request.get_json(silent=True) or {}).get("base"))
 
 
-def public_row(r, action, detail=False):
+def public_row(r, action, cases, detail=False):
     info = {k:r[k] for k in ("id","category","period","points","item","units","status","row","dept")}
     info["action"] = dict(action) if action else None
-    info["effective"] = 0 if action and action["refund"] else r["points"]
+    info["cases"] = cases if detail else [
+        dict(caseId=c["caseId"],published=c["published"],refund=c["refund"],opinion=c["opinion"],count=len(c["items"]))
+        for c in cases]
+    returned = sum((Decimal(str(c["refund"] or 0)) for c in cases if c["published"]), Decimal(0))
+    if action and action["published"]:
+        returned += Decimal(str(action["refund"] or 0))
+    info["effective"] = float(Decimal(str(r["points"])) - returned)
     if detail:
         info.update(sheet=r["sheet"], file=r["file"],
-                    evidence=r["evidence"] if r["status"]=="已对账" else [])
+                    evidence=r["evidence"] if r["status"]=="已对账" else [], lines=[])
         if info["evidence"]:
+            info["lines"] = r.get("lines",[])
+            if "lines" not in r and "sources" not in g.data:
+                info["lines"] = legacy_rows(g.active).get(r["id"],{}).get("lines",[])
             scene = scene_name(r["item"])
             if r["category"] == SOCIAL:
                 info["phoneField"] = "业务号码"
@@ -589,13 +676,16 @@ def record(rid):
     if g.role == "employee" and (not assigned(r) or r["person"] != g.person):
         deny()
     action = one("SELECT * FROM actions WHERE batch=? AND rid=?",g.active,rid)
-    return public_row(r,action,True)
+    return public_row(r,action,line_appeals.grouped(g.active,rid)[rid],True)
 
-def scoped(category=None):
+def scoped(category=None, *, detail=False, include_score_month=False, person=None):
     require("manager", "employee")
     actions = {a["rid"]:a for a in g.db.execute("SELECT * FROM actions WHERE batch=?",(g.active,))}
-    return [public_row(r, actions.get(r["id"]), detail=category is not None)
-            for r in visible_rows(g.data) if r["period"] == g.period
+    cases = line_appeals.grouped(g.active)
+    return [public_row(r, actions.get(r["id"]), cases[r["id"]], detail=detail)
+            for r in visible_rows(g.data) if (g.start <= r["period"] <= g.end or
+                                              (include_score_month and r["period"] == g.period))
+            and (person is None or r["person"] == person)
             and (category is None or r["category"] == category)]
 
 
@@ -605,20 +695,52 @@ def category_rows(bid, key):
     if key not in EMPLOYEE_CATEGORIES:
         abort(400, "请选择有效的扣罚类别。")
     category, label = EMPLOYEE_CATEGORIES[key]
-    return dict(label=label, period=g.period, rows=scoped(category))
+    return dict(label=label, period=g.start if g.start==g.end else None,
+                startPeriod=g.start,endPeriod=g.end,rows=scoped(category,detail=True))
+
+
+@app.get("/api/b/<int:bid>/export/<key>.xlsx")
+def employee_export(bid,key):
+    require("employee")
+    if not g.range_filter and "period" not in request.args:
+        abort(400,"请选择一个导出账期。")
+    if key == "all":
+        category,label = None,"全部类别"
+    elif key in EMPLOYEE_CATEGORIES:
+        category,label = EMPLOYEE_CATEGORIES[key]
+    else:
+        abort(400,"请选择有效的扣罚类别。")
+    records = scoped(category,detail=True)
+    if not records:
+        abort(404,"所选范围暂无本人可导出的扣罚记录。")
+    for record in records:
+        raw = g.data["rows"][record["id"]-1]
+        if "export" not in raw and "sources" not in g.data:
+            raw = legacy_rows(bid).get(record["id"],raw)
+        record["export"] = raw.get("export",{})
+        record["line_export"] = raw.get("line_export",{})
+    period_label = g.start if g.start == g.end else g.start+"-"+g.end
+    stream = make_workbook(records,dict(EMPLOYEE_CATEGORIES.values()),bid,g.start,label,g.end)
+    return send_file(stream,as_attachment=True,
+                     download_name=f"本人扣罚明细_{period_label}_{label}_批次{bid}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 @app.get("/api/b/<int:bid>/overview")
 def overview(bid):
-    rows = scoped()
+    visible = scoped(include_score_month=True)
+    rows = [r for r in visible if g.start <= r["period"] <= g.end]
     stats = aggregate(rows)
     if g.role == "manager":
         return dict(dept=g.dept, **stats)
     profile = g.data["profiles"].get(g.person, {"dept":"本批次无本人记录", "team":""})
     score = None
-    refund = round(sum(r["points"]-r["effective"] for r in rows),5)
-    if rows and g.person and g.period=="202607" and g.data["demo_period"]=="202607":
+    monthly = [r for r in visible if r["period"] == g.period]
+    refund = round(sum(r["points"]-r["effective"] for r in monthly),5)
+    if monthly and g.person and g.period=="202607" and g.data["demo_period"]=="202607":
         score = round(app.config["JULY"] + refund,5)
     result = dict(profile=profile,score=score,low=score is not None and score < 60,
+                  startPeriod=g.start,endPeriod=g.end,scorePeriod=g.period,
+                  monthlyTotal=aggregate(monthly)["total"] if g.range_filter else stats["total"],
                   refund=refund, initial=app.config["JULY"] if score is not None else None,**stats)
     if request.args.get("summary") == "1":
         groups = {group["category"]:group for group in stats["groups"]}
@@ -626,12 +748,67 @@ def overview(bid):
                             for key, (kind,label) in EMPLOYEE_CATEGORIES.items()]
         result.pop("scenes")
         result["has39"] = any(r["points"] == 3.9 for r in rows)
-        result["reviews"] = [dict(id=r["id"],refund=r["action"]["refund"],opinion=r["action"]["opinion"])
-                             for r in rows if r["action"] and r["action"]["published"]]
+        reviewed = {r["category"] for r in rows if (r["action"] and r["action"]["published"])
+                    or any(c["published"] for c in r["cases"])}
+        for group in result["groups"]:
+            group["reviewed"] = group["category"] in reviewed
     else:
         rows.sort(key=lambda r:r["id"]!=g.data["demo_row"])
         result["rows"] = rows
     return result
+
+@app.post("/api/b/<int:bid>/team")
+def team(bid):
+    require("manager")
+    if (not g.dept or g.dept=="待确认部门" or request.host.split(":")[0] not in ("localhost","127.0.0.1")
+        or request.headers.get("Origin",request.host_url.rstrip("/")) != request.host_url.rstrip("/")
+        or any(key in request.headers for key in ("Forwarded","X-Forwarded-Host","X-Forwarded-For"))):
+        deny()
+    data = fields("person","query","category","period","start","end","question")
+    if any(not isinstance(v,str) or not v or len(v)>200 for v in data.values()):
+        abort(400,"参数无效。")
+    pid = data.get("person")
+    category = data.get("category")
+    if (category and (not pid or category not in EMPLOYEE_CATEGORIES)) or (pid and ("query" in data or "question" in data)):
+        abort(400,"请选择人员和有效类别。")
+    allowed = {r["id"]:r for r in visible_rows(g.data)}
+    sources = g.data.get("sources")
+    if sources is None:
+        verified,sources = legacy_material(bid)
+        if not sources or not allowed.keys() <= verified.keys():
+            abort(409,"无法用对应原表核验本部门人员及依据，请联系稽核。")
+        allowed = {rid:verified[rid] for rid in allowed}
+    members = department.roster(g.dept,sources,allowed)
+    if pid and pid not in members:
+        deny()
+    months = sorted({r["period"] for r in allowed.values()})
+    if not months and any(k in data for k in ("period","start","end")):
+        abort(400,"本部门暂无可选扣罚账期。")
+    if "period" in data:
+        if "start" in data or "end" in data:
+            abort(400,"账期参数重复。")
+        g.start = g.end = data["period"]
+    elif "start" in data or "end" in data:
+        g.start,g.end = data.get("start"),data.get("end")
+    else:
+        g.start,g.end = (months[0],months[-1]) if months else ("","")
+    if months and (g.start not in months or g.end not in months or g.start>g.end):
+        abort(400,"请在可见账期中选择有效起止月份。")
+    g.period = g.start
+    kind = EMPLOYEE_CATEGORIES[category][0] if category else None
+    rows = scoped(kind,detail=bool(category),person=pid)
+    info = dict(dept=g.dept,months=months,start=g.start,end=g.end)
+    if category:
+        return dict(info,person=pid,category=category,rows=[
+            department.evidence(r,allowed[r["id"]],find_notice(r)) for r in rows])
+    if "question" in data:
+        question = message(data,"question")
+        check_question(question)
+        return explain(rows,False,question)
+    if pid:
+        return dict(info,**members[pid],records=len(rows),**department.summary(rows))
+    return dict(info,**department.directory(members,allowed,rows,data.get("query","")))
+
 
 def notice_scope(row):
     title = re.sub(r"\s+", "", clean(row["file"]))
@@ -808,8 +985,10 @@ def check_question(q):
     rest = re.sub("|".join(sorted(vocabulary,key=len,reverse=True)), "", q)
     if re.search(r"[\w]", re.sub(r"[\d_]","",rest)):
         deny()
-    month = re.search(r"(\d{1,2})月", q)
-    if month and int(month[1])!=int(g.period[-2:]):
+    months = [int(m) for m in re.findall(r"(\d{1,2})月", q)]
+    if g.start!=g.end and (months or re.search("本月|这个月|当月",q)):
+        abort(400,"当前按所选区间汇总。如需指定月份，请先切换到单月。")
+    if any(m!=int(g.start[-2:]) for m in months):
         abort(400,"请先切换到要查询的账期。")
     if "上个月" in q:
         abort(400,"请先切换到要查询的账期。")
@@ -822,7 +1001,7 @@ def ask(bid):
         require("employee")
     question = clean(message(obj,"question"))
     check_question(question)
-    identity = [bid, g.period, g.role, g.person]
+    identity = [bid, g.start, g.end, g.role, g.person]
     follow_up = g.role == "employee" and bool(FOLLOW_UP.search(question)) and (
         bool(obj.get("context")) or not ("rid" in obj or "#" in question)
     )
@@ -847,7 +1026,7 @@ def ask(bid):
         if type(rid) is not int:
             abort(400)
         row = record(rid)
-        if row["period"] != g.period:
+        if not g.start <= row["period"] <= g.end:
             deny()
         rows = [row]
     else:
@@ -859,7 +1038,7 @@ def ask(bid):
             if value == total or any(word in question for word in ("一共", "合计", "总共", "共扣")):
                 requested_total = value
             else:
-                matching = [r for r in rows if r["points"] == value]
+                matching = [r for r in rows if r["points"] == value or r["effective"] == value]
                 if matching:
                     rows = matching
     if follow_up:
@@ -872,7 +1051,7 @@ def ask(bid):
         answer["context"] = app.question_signer.dumps([identity, answer["evidence"]])
         answer["follow_up"] = follow_up
         matched = set(answer["evidence"])
-        answer["links"] = [{k:r[k] for k in ("id","item","points","effective")}
+        answer["links"] = [{k:r[k] for k in ("id","item","period","points","effective")}
                            for r in rows if r["id"] in matched]
     return answer
 
@@ -880,11 +1059,19 @@ def ask(bid):
 def submit(bid,rid):
     require("employee")
     row = record(rid)
-    obj = fields("kind","reason")
-    if obj.get("kind") not in ("appeal","confirm"):
+    obj = fields("kind","reason","lineIds")
+    if obj.get("kind") not in ("appeal","confirm","lines"):
         abort(400)
     if row["action"]:
         abort(409,"该记录已核对或已提交异议。")
+    if obj["kind"] == "lines":
+        case = line_appeals.submit(row,obj.get("lineIds"),message(obj,"reason"),now(),deny)
+        finish("提交撤销申请",bid,rid,line_appeals.describe(case))
+        return {"ok":True,"caseId":case["caseId"]}
+    if "lineIds" in obj:
+        abort(400,"请明确选择按明细申请。")
+    if row["cases"]:
+        abort(409,"该记录已有明细申请，请选择其余明细，不能重复整笔处理。")
     reason = message(obj,"reason") if obj["kind"]=="appeal" else None
     g.db.execute("INSERT INTO actions(batch,rid,reason,submitted) VALUES(?,?,?,?)",(bid,rid,reason,now()))
     finish("提交异议" if reason else "确认核对无误", bid, rid)
@@ -894,6 +1081,13 @@ def submit(bid,rid):
 def summary(bid,rid):
     require("admin")
     row = record(rid)
+    if "caseId" in request.args:
+        case = line_appeals.get_case(row,request.args["caseId"])
+        if case["amount"] is None:
+            return {"source":"本地核验","text":"原表没有可核实的单户分值，暂不发布。"}
+        selected = dict(row,points=case["amount"],units=len(case["items"]),
+                        evidence=[item["phone"] for item in case["items"]])
+        return review_advice(selected,case["reason"])
     if not row["action"] or not row["action"]["reason"]:
         abort(404)
     return review_advice(row,row["action"]["reason"])
@@ -904,10 +1098,17 @@ def resolve(bid,rid):
     row = record(rid)
     if row["status"] == PENDING:
         abort(409, "责任归属待核，请先核实源表并更新数据。")
-    obj = fields("decision","opinion")
+    obj = fields("decision","opinion","caseId")
     opinion = message(obj,"opinion")
     if obj.get("decision") not in ("cancel","keep"):
         abort(400,"请选择处理方式。")
+    if "caseId" in obj:
+        case, refund = line_appeals.resolve(row,obj["caseId"],obj["decision"],opinion,now())
+        result = "撤销所选扣罚" if obj["decision"]=="cancel" else "维持所选扣罚"
+        finish("发布复核结果",bid,rid,f"{line_appeals.describe(case)} · {result} · 返还 {refund:g} 分")
+        return {"refund":refund,"caseId":case["caseId"]}
+    if row["cases"]:
+        abort(409,"请指定当前明细申请，不能整笔发布。")
     refund = row["points"] if obj["decision"]=="cancel" else 0
     changed = g.db.execute("""UPDATE actions SET published=?,refund=?,opinion=?
         WHERE batch=? AND rid=? AND reason IS NOT NULL AND published IS NULL""",

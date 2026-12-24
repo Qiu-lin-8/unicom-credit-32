@@ -86,6 +86,10 @@ def explain(rows, is_staff, question, *, follow_up=False, requested_total=None):
                 result += "当前仅有汇总，暂无可展示的已核验明细。"
             if r["action"] and r["action"]["published"]:
                 result += "正式复核后" + ("已撤销本笔扣罚。" if r["action"]["refund"] else "维持原扣罚。")
+            if r.get("cases"):
+                result += f"按明细已正式返还 {r['points']-r['effective']:g} 分，本笔当前扣 {r['effective']:g} 分。"
+                if any(not case["published"] for case in r["cases"]):
+                    result += "尚未发布的明细申请不改变扣分。"
     if requested_total is not None and stats["total"] != requested_total:
         result = f"按当前记录核算，合计为 {stats['total']:g} 分。" + result
     return {"source": "本地规则", "text": result, "basis": result,

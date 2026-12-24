@@ -22,6 +22,8 @@ SCENES = [
     ("新入网销户", "系统编码", "号码", "发展人编码", "员工编码", None),
 ]
 EMP = ("STAFF-A", "STAFF-B")
+NAMES = ("甲＊一", "乙＊二")
+NAME_FIELDS = ("网内循环号码发展人名称","网内循环号码发展人/渠道经理","发展人/渠道经理","升档发展人/客户经理","姓名")
 
 
 def own_sheet(i, change=""):
@@ -44,6 +46,25 @@ def own_sheet(i, change=""):
         scene += "先升后降"
     if change == "update":
         rows[0][3] = "10100001888"
+    channel = ("发展渠道名称","网内循环号码发展渠道名称","发展渠道名称","升档受理渠道","发展渠道名称")[i]
+    headers += [NAME_FIELDS[i],"入网受理姓名","发展人名称","升档发展人",channel]
+    for n,row in enumerate(rows):
+        row.extend([NAMES[n] if i else NAMES[1-n],"干扰受理人","干扰发展人","干扰升档人",f"模拟渠道{n}-{i}"])
+    if change=="update":
+        rows[0][-1]="替换后网点"
+    org = ("被循环号码收入归属部门","网内循环号码发展人部门","发展人部门","发展人归属部门","单位")[i]
+    headers += [org, "客户姓名", other+"客户姓名"]
+    if i==2:
+        headers += [phone+"客户姓名",phone+"负责人姓名"]
+    if i==4:
+        headers += ["角色","是否名单制客户","名单制客户经理编码","名单制客户经理"]
+    for n,row in enumerate(rows):
+        row.extend([f"明细部门{n}-{i}","干扰机主" if i!=4 else None,"干扰另一侧"])
+        if i==2:
+            customer = "换新名" if change=="update" and n==0 else ("蓝小甲","绿小乙")[n]
+            row.extend([customer,("金小甲","银小乙")[n]])
+        if i==4:
+            row.extend([("单元负责人","营业员")[n],("是","否")[n],"STAFF-OTHER","白经理"])
     return sheet("2026年7月"+scene, [headers, *reversed(rows)])
 
 
@@ -81,6 +102,18 @@ def inputs(first, invalid=None):
         social[1][0] = None
     if invalid == "social_invalid":
         social[1][0] = "无效号码XXXX"
+    summary[0]+=["姓名","单位全称","队伍类型","统计用队伍名称","渠道系数"]
+    for row in summary[1:]:
+        n=EMP.index(row[1])
+        row.extend([NAMES[n],f"模拟单位{n}",f"队伍{n}",f"统计岗{n}",0.1 if row[3]==SOCIAL else None])
+    social[0]+=["对应渠道经理名字","渠道名称","渠道类型","岗位名称","折算系数","入网受理姓名","归属部门","机主姓名","负责人姓名"]
+    for row in social[1:]:
+        n=EMP.index(row[3])
+        row.extend([NAMES[n],f"模拟网点{n}-{row[1]}","测试渠道","模拟渠道经理",0.03 if row[4]==-0.09 else 0.1,"干扰受理人"])
+        row.extend([f"模拟归属{n}",("黄＊甲","紫＊乙")[n] if row[1]=="CH1" else ("朱＊甲","青＊乙")[n],("周主管","郑主管")[n]])
+    rank[0].append("人员姓名")
+    for row in rank[1:]:
+        row.append("干扰排名姓名")
     return [sheet("汇总",summary),sheet("排名",[rank[0],*reversed(rank[1:])]),
             sheet("2026年7月社会渠道", social),own_sheet(0)]
 

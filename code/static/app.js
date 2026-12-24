@@ -7,6 +7,22 @@ const btn = (v,act,c='',id='')=>'<button type="button" class="'+c+'" data-act="'
 const metric=(name,v,unit,sub,color='')=>`<div class="metric"><div class="muted">${name}</div><strong class="${color}">${num(v)}<small>${unit}</small></strong><small>${sub}</small></div>`
 const table=(labels,rows)=>`<div class="scroll"><table><thead><tr>${labels.map(s=>'<th>'+s+'</th>').join('')}</tr></thead><tbody>${rows.map(cells=>'<tr>'+cells.map((s,i)=>'<td class="'+(i===cells.length-1?'wrapcell':'')+'">'+s+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
 let state, view, tab='map', period=sessionStorage.period||'202607', timer
+let startMonth=sessionStorage.startMonth, endMonth=sessionStorage.endMonth
+const allMonths=()=>role==='employee'&&!startMonth&&sessionStorage.deductionMode!=='single'
+const periodQuery=()=>allMonths()?'all=1':startMonth?'from='+startMonth+'&to='+endMonth:'period='+period
+const spanLabel=(first,last)=>month(first)+(first!==last?' 至 '+month(last):'')
+const periodLabel=()=>allMonths()?'全部月份 · '+spanLabel(state.months[0],state.months.at(-1)):startMonth?spanLabel(startMonth,endMonth):month(period)
+function setRange(start,end){
+  startMonth=start
+  endMonth=end
+  if(start){
+    sessionStorage.startMonth=start
+    sessionStorage.endMonth=end
+  }else{
+    sessionStorage.removeItem('startMonth')
+    sessionStorage.removeItem('endMonth')
+  }
+}
 let role, token
 let questionContext, activeCategory, refreshVersion=0
 const updates=window.BroadcastChannel ? new BroadcastChannel('credit32-updates') : null
@@ -79,7 +95,8 @@ function modal(title,html){
 }
 const choices=[...document.querySelectorAll('.demoList button')]
 function clearSession(){
-  for(const key of ['token','role','period'])sessionStorage.removeItem(key)
+  setRange()
+  for(const key of ['token','role','period','deductionMode'])sessionStorage.removeItem(key)
   token=role=state=view=questionContext=activeCategory=undefined
 }
 function returnToLogin(){
@@ -141,21 +158,43 @@ async function refresh(alertLow=false){
   if(!state.active){
     $('main').innerHTML='<div class="empty card">暂无生效的考核数据，请等待管理员导入。</div>';return
   }
+  if(role==='manager')return manager()
   if(state.missing){
-    $('main').innerHTML=heading(role==='manager'?'部门考核':'我的信誉分','批次 #'+state.active,btn('刷新','refresh'))+
-      '<div class="card empty">本批次暂无'+(role==='manager'?'授权部门':'本人')+'的有效扣罚记录。</div>'
+    $('main').innerHTML=heading('我的信誉分','批次 #'+state.active,btn('刷新','refresh'))+
+     '<div class="card empty">本批次暂无本人的有效扣罚记录。</div>'
     return
   }
   if(!state.months.includes(period)){period=state.months[0];activeCategory=undefined}
-  const overview=await batch('overview?period='+period+(role==='employee'?'&summary=1':''))
+  sessionStorage.period=period
+  if(startMonth && (role!=='employee'||!state.months.includes(startMonth)||!state.months.includes(endMonth)||startMonth>endMonth)){
+    setRange()
+    activeCategory=undefined
+    sessionStorage.removeItem('deductionMode')
+    toast('原区间已不可用，已回到全部月份。')
+  }
+  const overview=await batch('overview?'+periodQuery()+(role==='employee'?'&summary=1':'')+((allMonths()||startMonth)?'&scorePeriod='+period:''))
   if(version!==refreshVersion || !token)return
   view=overview
-  if(role==='manager')manager()
-  else employee()
+  employee()
   if(alertLow && view.low)modal('当月得分低于 60 分',`<p class="notice">7 月模拟得分为 <b>${view.score} 分</b>，请核对扣罚依据。如有异议，可在对应记录中提交说明。</p><div class="actions">${btn('查看扣罚记录','close','primary')}</div>`)
 }
 const heading=(title,sub,buttons)=>`<div class="row heading"><div><h1>${title}</h1><p class="muted">${sub}</p></div><div class="space"></div><div class="actions">${buttons}</div></div>`
 const picker=()=>`<select aria-label="账期" id="period">${state.months.map(p=>`<option value="${p}" ${p===period?'selected':''}>${month(p)}</option>`).join('')}</select>${btn('刷新','refresh')}`
+function deductionFilter(){
+ const options=(selected,first)=>state.months.map(p=>
+  `<option value="${p}" ${p===selected?'selected':''} ${(first?p>endMonth:p<startMonth)?'disabled':''}>${month(p)}</option>`).join('')
+ return `<div class="deductionFilter row mb">
+  <div class="periodSwitch" role="group" aria-label="扣罚账期">
+   <button data-act="allMonths" aria-pressed="${allMonths()}">全部月份</button>
+   <button data-act="singleMonth" aria-pressed="${!allMonths()&&!startMonth}">单月</button>
+   <button data-act="monthRange" aria-pressed="${!!startMonth}">自选区间</button>
+  </div>
+  ${allMonths()?'<span class="muted">'+spanLabel(view.startPeriod,view.endPeriod)+' · 共 '+state.months.length+' 个账期</span>':startMonth?`<div class="monthBounds">
+   <select id="fromMonth" aria-label="起始月份">${options(startMonth,true)}</select> 至
+   <select id="toMonth" aria-label="结束月份">${options(endMonth,false)}</select></div>`:
+   '<select aria-label="扣罚月份" id="singlePeriod">'+options(period,false)+'</select>'}
+  <div class="space"></div><small>${startMonth?'含起止月份 · ':''}点击类别查看明细及依据</small></div>`
+}
 function admin(){
  const p=state.preview, q=state.queue||[], n=q.filter(a=>!a.published).length
  const imports=btn('载入本机四表','sample')+btn('上传表格','upload','primary')
@@ -185,7 +224,10 @@ function admin(){
  <details class="mb files"><summary>查看本批次文件名</summary>${p.names.map(esc).join('<br>')}</details>`+
  table(['表类型','工作表','表头位置','关键字段映射'],p.reports.map(r=>[tag(r.kind),esc(r.name)+(r.filename?'<br><small>'+esc(r.filename)+' · '+r.periods.map(month).join('、')+'</small>':''),'第 '+r.row+' 行 · '+r.columns+' 列',r.maps.map(esc).join('　')]))
  if(tab==='pending')body='<p class="notice mb">待核项仅供稽核管理员核对。原表总分含这些记录，个人扣罚、部门汇总和通知名单暂不计入。请核实原表后上传更正数据。</p>'+table(['账期 / 汇总行','部门','违规事项','汇总户数','扣分','待核原因','操作'],p.pending.map(r=>[month(r.period)+' / '+r.row,esc(r.dept),esc(r.item),r.units,num(r.points),esc(r.reason),btn('核对依据','detail','link',r.id)]))
- if(tab==='queue')body=q.length?'<p class="muted mb">当前生效批次 #'+state.active+'　·　'+n+' 笔待复核</p>'+table(['扣罚记录','提交时间','状态','操作'],q.map(a=>['#'+a.rid,a.submitted,a.published?tag('已发布','green'):tag('待复核','orange'),btn(a.published?'查看结果':'进入复核','detail','link',a.rid)])):'<div class="empty">当前生效批次暂无申诉。</div>'
+ if(tab==='queue')body=q.length?'<p class="muted mb">当前生效批次 #'+state.active+'　·　'+n+' 笔待复核</p>'+table(['扣罚记录','申请范围','提交时间','状态','操作'],q.map(a=>[
+   '#'+a.rid,a.caseId?esc(a.caseId)+'<br>'+a.count+' 条明细 · '+linePoints(a.amount):'整笔',a.submitted,
+   a.published?tag('已发布','green'):tag(a.amount===null?'分值待核':'待复核','orange'),
+   btn(a.published?'查看结果':'进入复核',a.caseId?'lineReview':'detail','link',a.caseId?a.rid+'_'+a.caseId:a.rid)])):'<div class="empty">当前生效批次暂无申诉。</div>'
  if(tab==='logs')body='<div class="note mb">记录功能启用后成功提交的业务操作，按最新时间排列。站内通知可查看实际收件名单，预览不记为发送。</div><div id="eventRows">正在读取业务记录…</div>'
  $('main').innerHTML=heading('考核数据管理',`批次 #${p.id}　${tag('当前生效','green')}　${state.published}　·　导入成功后立即生效`,btn('刷新','refresh')+imports)+`
  <div class="grid four">
@@ -404,12 +446,23 @@ function previewShared(files,groups,preset){
 }
 function qa(staff){
  const questions=staff?['我为什么被扣分？',view.has39?'为什么扣了我 3.9 分？':'扣分最多的是哪类？','查别人的扣分']:['本部门扣罚分布如何？','哪些场景最常见？','查询其他部门']
- return `<section class="card ai"><h2><span class="spark">✦</span>考核问答</h2><small>${staff?'仅查询本人本月记录，可点击答复中的依据。':'仅查询本部门汇总，不提供个人明细。'}</small>
+ return `<section class="card ai"><h2><span class="spark">✦</span>考核问答</h2><small>${staff?'仅查询本人所选账期的记录，可点击答复中的依据。':'仅查询本部门汇总，不提供个人明细。'}</small>
  <div class="chips">${questions.map((v,i)=>btn(v,'prompt','',i)).join('')}</div>
  <textarea id="question" maxlength="500" placeholder="输入你想了解的问题…" aria-label="问题"></textarea>
- <div class="row mt"><small>当前账期 · ${Number(period.slice(4))} 月</small><div class="space"></div>${btn('提问','ask','primary')}</div><div id="answer" aria-live="polite"></div></section>`
+ <div class="row mt"><small>当前账期 · ${periodLabel()}</small><div class="space"></div>${btn('提问','ask','primary')}</div><div id="answer" aria-live="polite"></div></section>`
 }
-const status=r=>r.status==='待稽核核对'?tag('待稽核核对','orange'):!r.action?tag('待核对','gray'):!r.action.reason?tag('已确认','green'):!r.action.published?tag('复核中','orange'):tag(r.action.refund?'已撤销':'维持扣罚','green')
+const linePoints=v=>v==null?'分值待核':num(v)+' 分'
+const caseStatus=a=>a.published?(a.refund?'已撤销':'维持扣罚'):a.amount===null?'分值待核':'复核中'
+function status(r){
+ if(r.status==='待稽核核对')return tag('待稽核核对','orange')
+ if(r.cases?.length){
+  const active=r.cases.filter(a=>!a.published)
+  if(active.length)return tag(active.some(a=>a.amount===null)?'明细分值待核':'明细复核中','orange')
+  return tag(r.effective===0?'已撤销':r.effective<r.points?'部分已撤销':'明细已复核','green')
+ }
+ return !r.action?tag('待核对','gray'):!r.action.reason?tag('已确认','green'):tag(caseStatus(r.action),r.action.published?'green':'orange')
+}
+const canSelect=r=>!r.action&&r.lines.length>r.cases.reduce((n,a)=>n+a.items.length,0)
 const categoryIcons={
  social:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 5.5"/>',
  own:'<path d="M3 10l2-6h14l2 6M4 13v7h16v-7M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 10l1-6m5 6-1-6M10 20v-5h4v5"/>',
@@ -418,22 +471,26 @@ const categoryIcons={
 function categoryCard(g){
  return `<button type="button" class="deductionCard" data-act="category" data-id="${g.key}" aria-expanded="false" aria-controls="categoryDetail">
   <span class="kindIcon"><svg viewBox="0 0 24 24" aria-hidden="true">${categoryIcons[g.key]}</svg></span>
-  <span class="kindName">${esc(g.label)}</span>
+  <span class="kindCaption"><span class="kindName">${esc(g.label)}</span>${g.reviewed?'<small>有复核结果</small>':''}</span>
   <strong>${num(g.points)} <small>分</small></strong>
   <svg class="kindArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
  </button>`
 }
 function categoryRecord(r){
- const revoked=!!r.action?.refund
+ const revoked=r.effective<r.points
+ const results=(r.action?[r.action]:r.cases).filter(c=>c.published)
  return `<article class="deductionItem">
   <div class="row"><h3>${esc(r.item)}</h3>${status(r)}<div class="space"></div>
    ${revoked?'<small>原扣 '+num(r.points)+' 分</small>':''}
    <b class="${revoked?'green':'orange'}">扣 ${num(r.effective)} 分</b></div>
-  <div class="row"><small>#${r.id}　·　${r.units} 户　·　扣罚汇总 / ${esc(r.sheet)} / 第 ${r.row} 行</small>
+  <div class="row"><small>${month(r.period)}　·　#${r.id}　·　${r.units} 户　·　扣罚汇总 / ${esc(r.sheet)} / 第 ${r.row} 行</small>
    <div class="space"></div>${btn('查看依据','detail','link',r.id)}
-   ${!r.action?btn('提出异议','object','',r.id):''}</div>
+   ${canSelect(r)?btn('按号码申请撤销','detail','',r.id):''}
+   ${!r.action&&!r.cases.length?btn('提出异议','object','',r.id):''}</div>
   <p class="fileLabel">扣罚文件　${esc(r.file||'原表未提供文件名')}</p>
   ${r.category==='稽核处罚'?'<small>稽核处罚以通报为依据，原表未提供对应号码。</small>':numberEvidence(r)}
+  ${results.map(c=>`<div class="note ok mt"><b>正式结果 · ${c.caseId?c.items.length+' 条明细 · ':''}${c.refund?'撤销 '+num(c.refund)+' 分扣罚':'维持原扣罚'}</b>　${esc(c.opinion)}
+   ${c.caseId?btn('查看所选明细','lineReview','link',r.id+'_'+c.caseId):''}</div>`).join('')}
  </article>`
 }
 async function openCategory(key){
@@ -445,10 +502,10 @@ async function openCategory(key){
  if(!key)return
  panel.textContent='正在读取本人扣罚明细…'
  try{
-  const data=await batch('categories/'+key+'?period='+period)
-  if(panel!==$('categoryDetail') || key!==activeCategory || data.period!==period)return
-  panel.innerHTML=`<div class="row"><h2>${esc(data.label)}扣罚明细</h2><small>${month(data.period)}　·　${data.rows.length} 笔</small>
-   <div class="space"></div>${btn('收起','category','link')}</div>`+
+  const data=await batch('categories/'+key+'?'+periodQuery())
+  if(panel!==$('categoryDetail') || key!==activeCategory || data.startPeriod!==view.startPeriod || data.endPeriod!==view.endPeriod)return
+  panel.innerHTML=`<div class="row"><h2>${esc(data.label)}扣罚明细</h2><small>${periodLabel()}　·　${data.rows.length} 笔</small>
+   <div class="space"></div>${data.rows.length?btn('明细导出','exportDetails','',key):''}${btn('收起','category','link')}</div>`+
    (data.rows.map(categoryRecord).join('')||'<div class="empty">该账期暂无此类扣罚记录</div>')
  }catch(error){
   if(panel===$('categoryDetail') && activeCategory===key)panel.textContent=error.message
@@ -457,21 +514,21 @@ async function openCategory(key){
 function employee(){
  const {score,profile:p,refund,low}=view
  const scoreText=score==null?'待接入':num(score)
- $('main').innerHTML=heading('我的信誉分',esc(p.dept)+'　/　'+esc(p.team)+'　 ·　 批次 #'+state.active,picker())+`
+ $('main').innerHTML=heading('我的信誉分',esc(p.dept)+'　/　'+esc(p.team)+'　 ·　 批次 #'+state.active,'<label for="period" class="muted">'+(allMonths()||startMonth?'得分月份':'账期')+'</label>'+picker())+`
  <section id="inbox" class="card mb">正在读取站内通知…</section>
  <div class="grid two">
- <section class="card hero"><div class="row"><b>${month(period)} · 当月得分</b>${score!=null?tag('模拟月分'):''}<div class="space"></div>${score==null?'':low?tag('低于 60 分','orange'):tag(refund?'提醒已解除':'未触发提醒')}</div>
- <div class="row mt"><strong class="value">${scoreText}</strong>${score==null?'':'分'}<div class="space"></div><div><small>有效扣分</small><h2>${num(view.total)} 分</h2></div></div>
+ <section class="card hero"><div class="row"><b>${month(period)} · 当月得分</b>${score!=null?tag('模拟月分'):''}<div class="space"></div>${score==null?'':low?tag('低于 60 分','orange'):tag(refund&&view.initial<60?'提醒已解除':'未触发提醒')}</div>
+ <div class="row mt"><strong class="value">${scoreText}</strong>${score==null?'':'分'}<div class="space"></div><div><small>当月有效扣分</small><h2>${num(view.monthlyTotal)} 分</h2></div></div>
  <small>${score==null?'真实月分来源待确认':refund?'初始 '+view.initial+' 分　＋　正式返还 '+num(refund)+' 分':'真实月分来源待确认，严格低于 60 分提醒'}</small></section>
  <section class="card"><div class="row"><h3>历史排名快照</h3>${tag('截至 2026 年 9 月','gray')}</div>
  <div class="snapshot"><div><small>累计得分</small><b class="value">${p.score??'—'}</b></div><div><small>队伍排名</small><b class="value">${p.rank??'—'}</b></div></div>
  <small>原表「是否低于底线分值」为 ${esc(p.baseline||'未标注')}，与当月提醒独立。</small></section></div>
  <section class="myDeductions" aria-label="本人扣罚总览">
- <div class="row mb"><h2>扣罚总览</h2><span class="muted">${month(period)} · 本人有效扣分</span><div class="space"></div><small>点击类别查看明细及依据</small></div>
+ <div class="row mb totalsRow"><h2>扣罚总览</h2><span class="deductionTotal" aria-live="polite">${allMonths()?'累计有效扣分':(startMonth?'区间':'当月')+'有效扣分合计'} <b id="deductionTotal">${num(view.total)} 分</b></span><div class="space"></div>${btn(allMonths()?'导出全部月份':startMonth?'导出区间全部':'导出当月全部','exportDetails','','all')}</div>
+ ${deductionFilter()}
  <div class="grid kinds">${view.groups.map(categoryCard).join('')}</div>
  <section id="categoryDetail" class="card mb" aria-live="polite" hidden></section>
  </section>
- ${view.reviews.map(r=>`<div class="note ok mb"><b>正式结果 · #${r.id}　${r.refund?'撤销 '+num(r.refund)+' 分扣罚':'维持原扣罚'}</b>　${esc(r.opinion)}</div>`).join('')}
  <div class="employeeQA">${qa(true)}</div>`
  if(activeCategory)openCategory(activeCategory)
  loadInbox().catch(fail)
@@ -480,19 +537,14 @@ function bars(entries){
  const max=Math.max(1,...entries.map(e=>e[1]))
  return entries.map(([label,x,text])=>`<div class="row"><span>${esc(label)}</span><div class="space"></div><b>${text}</b></div><div class="track"><i style="width:${x/max*100}%"></i></div>`).join('')||'<p>暂无扣罚</p>'
 }
-function manager(){
- $('main').innerHTML=heading(esc(view.dept)+' · 部门考核','授权部门汇总　/　不含个人排名与号码明细',picker())+`
- <div class="grid four">${metric('有效扣分合计',view.total,'分',view.count+' 笔有效扣罚','blue')}${view.groups.map(g=>metric(g.category,g.points,'分',g.count+' 笔')).join('')}</div>
- <div class="grid split"><section class="card"><h2 class="mb">扣罚分布</h2>${bars(view.groups.map(g=>[g.category,g.points,num(g.points)+' 分']))}<h2 class="mb">高频场景</h2>${bars(view.scenes.map(([k,v])=>[k,v,v+' 笔']))}</section>${qa(false)}</div>`
-}
-function noticePanel(r){
+function noticePanel(r,reviewingLines=false){
  const notice=r.notice
  const canOpen=notice && ['.pdf','.png','.jpg','.jpeg'].includes(notice.extension)
  const controls=notice?`<div class="row mt">
    ${tag(notice.shared?'已上传 · 通用版':'已上传','green')}<small>${esc(notice.extension.slice(1).toUpperCase())} · ${esc(notice.uploaded)}</small>
    ${canOpen?btn('打开原件','openNotice','primary',r.id):'<small>下载后用本机应用打开</small>'}
    ${btn('下载原件','downloadNotice','',r.id)}</div>`:tag('未上传','gray')
- const upload=role==='admin'?`<details class="mt" ${notice?'':'open'}>
+ const upload=role==='admin'&&!reviewingLines?`<details class="mt" ${notice?'':'open'}>
    <summary>${notice?.shared?'另传仅本笔可见的原件':notice?'替换本笔原件':'上传本笔原件'}</summary>
    <small>支持 PDF、图片（JPG / PNG）、Word、Excel、OFD，单份最大 19 MB。</small>
    <input id="noticeFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ofd">
@@ -513,6 +565,22 @@ async function saveNotice(id){
  await rec(id,'/notice',form)
  if($('noticeSearch'))await loadNotices()
  await detail(id)
+}
+async function exportDetails(key,button){
+ const bid=state.active, query=periodQuery(), session=token
+ const selectedPeriod=view.startPeriod===view.endPeriod?view.startPeriod:view.startPeriod+'-'+view.endPeriod
+ const scope=key==='all'?'全部类别':view.groups.find(g=>g.key===key).label
+ const original=button.textContent
+ button.textContent='生成 Excel…'
+ try{
+   const blob=await api('b/'+bid+'/export/'+key+'.xlsx?'+query,undefined,true)
+   if(token!==session||state?.active!==bid||periodQuery()!==query||!button.isConnected)return
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(blob)
+   link.download='本人扣罚明细_'+selectedPeriod+'_'+scope+'_批次'+bid+'.xlsx'
+   link.click()
+   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ }finally{button.textContent=original}
 }
 async function readNotice(id,open){
  const viewer=open?window.open('about:blank','_blank'):null
@@ -544,26 +612,74 @@ function numberEvidence(r){
    ${r.phoneField?'<small>取自'+(r.category==='社会渠道违规'?'社会渠道':'自有人员')+'明细「'+esc(r.phoneField)+'」列</small>':''}</div>
    <div class="phones">${r.evidence.map(s=>'<span>'+esc(s)+'</span>').join('')}</div>`
 }
-async function detail(id){
- const r=await rec(id), a=r.action, admin=role==='admin'
+function lineList(r, selected){
+ const lines=selected?selected.items:r.lines
+ if(!lines.length || r.action)return numberEvidence(r)+(!r.action&&r.evidence.length?'<p class="notice mt">本批次缺少可定位的原表明细行，只能整笔核对。</p>':'')
+ const selectable=!selected&&role==='employee'&&canSelect(r)
+ const cases=new Map(r.cases.flatMap(a=>a.items.map(v=>[v.id,a])))
+ const origin=r.category==='社会渠道违规'?'社会渠道明细「信誉分值」':'汇总「扣分分值」与户数、总扣分交叉核对'
+ return `<section class="lineScope mt">
+  <div class="row"><h3>${selected?'本次申请明细':'脱敏号码明细'}</h3>${tag(lines.length+' 条 · 已对账','green')}
+   ${selected?tag(caseStatus(selected),selected.published?'green':'orange'):''}</div>
+  <small>号码取自「${esc(r.phoneField)}」列　·　分值依据为${origin}</small>
+  ${selectable?`<p class="mt">可单选、多选或全选本笔号码。同尾号请核对来源行，提交后由稽核复核。</p>
+   <div class="row lineSelectBar">
+    <label><input type="checkbox" id="selectAllLines">全选可申请号码（${lines.length-cases.size} 条）</label>
+    <div class="space"></div>${btn('清空选择','clearLines','link')}
+   </div>`:''}
+  <div class="phones lineChoices">${lines.map(v=>{
+    const a=cases.get(v.id)
+    return `<label class="${a?'handled':''}">
+     ${selectable?'<input type="checkbox" name="lineId" value="'+esc(v.id)+'" data-points="'+(v.points??'')+'" '+(a?'disabled':'')+'>':''}
+     <span>${esc(v.phone)}</span><small>表${v.sheetNo} 第${v.row}行${v.units!==1?' · '+v.units+' 户':''}</small><b>${linePoints(v.points)}</b>
+     ${a&&!selected?'<small>'+caseStatus(a)+'</small>':''}</label>`
+  }).join('')}</div>
+  ${selected?'<p class="note mt">申请 '+esc(selected.caseId)+'　·　仅处理以上 '+lines.length+' 条　·　'+linePoints(selected.amount)+'</p>':''}
+  ${selectable?'<div class="row mt"><b id="chosenTotal" aria-live="polite">已选 0 条</b></div>':''}
+  </section>`
+}
+function updateSelection(selectAll){
+ const available=[...document.querySelectorAll('#modal input[name=lineId]:enabled')]
+ if(selectAll!==undefined)available.forEach(x=>x.checked=selectAll)
+ const checks=available.filter(x=>x.checked)
+ $('selectAllLines').checked=checks.length===available.length
+ $('selectAllLines').indeterminate=checks.length>0&&checks.length<available.length
+ const known=checks.every(x=>x.dataset.points!=='')
+ $('chosenTotal').textContent=checks.length?'已选 '+checks.length+' 条 · '+(known?'涉及 '+num(checks.reduce((s,x)=>s+Number(x.dataset.points),0))+' 分':'单户分值待核，暂不改分'):'已选 0 条'
+ $('selectedForm').hidden=!checks.length
+ if($('wholeForm'))$('wholeForm').hidden=!!checks.length
+}
+async function detail(id,caseId){
+ const r=await rec(id), admin=role==='admin'
+ const selected=caseId?r.cases.find(a=>a.caseId===caseId):null
+ if(caseId&&!selected)throw Error('没有对应的明细申请，请刷新。')
+ const a=selected||r.action, amount=selected?selected.amount:r.points
  const pending=admin&&state.preview.pending.find(row=>row.id===r.id)
- const form=admin&&!pending&&a?.reason&&!a.published?`
+ const form=admin&&!pending&&a?.reason&&!a.published?(amount==null?'<p class="notice mt">单户分值无法从原表核实，保留待核，未改分。</p>':`
  <div id="summary" class="note mt">正在整理复核摘要…</div>
- <div class="row mt mb"><b>处理方式</b><select id="decision"><option value="">选择复核结果</option><option value="cancel">撤销扣罚 · 返还 ${num(r.points)} 分</option><option value="keep">维持原扣罚</option></select></div>
+ <div class="row mt mb"><b>处理方式</b><select id="decision" data-case="${esc(caseId)}"><option value="">选择复核结果</option><option value="cancel">撤销${selected?'所选明细':'扣罚'} · 返还 ${num(amount)} 分</option><option value="keep">维持${selected?'所选明细':'原扣罚'}</option></select></div>
  <textarea maxlength="500" id="opinion" aria-label="处理意见" placeholder="填写员工可见的处理意见（必填）"></textarea>
- <div class="actions">${btn('发布正式结果','resolve','primary',id)}</div>`:!admin&&!a?`
+ <div class="actions">${btn('发布正式结果','resolve','primary',id)}</div>`):!admin&&!a&&!r.cases.length?`
+ <section id="wholeForm">${r.lines.length?'<small>以下操作针对整笔扣罚。仅申请部分号码时，请在上方勾选。</small>':''}
  <div class="actions">${btn('确认无误','confirm','',id)}${btn('提出异议','appeal','primary',id)}</div>
- <div id="appealForm" class="mt" hidden><textarea id="reason" aria-label="异议说明" maxlength="500" placeholder="请描述需要复核的原因，无需填写完整号码"></textarea><div class="actions">${btn('提交异议','submit','primary',id)}</div></div>`:''
- modal('扣罚依据 · #'+id,`<div class="row"><h2>${esc(r.item)}</h2>${status(r)}<div class="space"></div><b class="orange">原扣 ${num(r.points)} 分</b></div>
+ <div id="appealForm" class="mt" hidden><textarea id="reason" aria-label="异议说明" maxlength="500" placeholder="请描述需要复核的原因，无需填写完整号码"></textarea><div class="actions">${btn('提交异议','submit','primary',id)}</div></div></section>`:''
+ modal((selected?'明细撤销申请':'扣罚依据')+' · #'+id,`<div class="row"><h2>${esc(r.item)}</h2>${selected?'':status(r)}<div class="space"></div><b class="orange">整笔原扣 ${num(r.points)} 分</b></div>
  <small>${month(r.period)}　·　${esc(r.dept)}　·　${esc(r.category)}　·　${r.units} 户</small>
  <p class="muted">来源　扣罚汇总 / ${esc(r.sheet)} / 第 ${r.row} 行</p>
  ${pending?'<p class="notice mt">待核原因　'+esc(pending.reason)+'。核实后请上传更正表格。</p>':''}
- ${noticePanel(r)}${numberEvidence(r)}
+ ${noticePanel(r,!!selected)}${lineList(r,selected)}
+ ${!selected&&!admin&&canSelect(r)?`<section id="selectedForm" class="mt" hidden>
+ <textarea id="lineReason" aria-label="撤销申请说明" maxlength="500" placeholder="请填写所选明细需要复核的原因，无需填写完整号码"></textarea>
+ <div class="actions">${btn('提交撤销申请','submitLines','primary',id)}</div></section>`:''}
+ ${!selected?r.cases.map(c=>`<section class="note mt"><b>申请 ${esc(c.caseId)}　·　${caseStatus(c)}</b>
+ <p>${c.items.map(v=>esc(v.phone)+'（表'+v.sheetNo+' 第'+v.row+'行）').join('、')}</p>
+ <small>${esc(c.submitted)}　·　${linePoints(c.amount)}</small><p>申请说明　${esc(c.reason)}</p>
+ ${c.published?'<p>正式返还 '+num(c.refund)+' 分　'+esc(c.opinion)+'</p>':''}</section>`).join(''):''}
  ${a?.reason?'<div class="mt"><b>员工说明</b>　<small>'+a.submitted+'</small><p>'+esc(a.reason)+'</p></div>':''}
  ${a?.published?'<div class="note ok mt"><b>正式结果　'+(a.refund?'撤销扣罚':'维持扣罚')+'</b>　'+a.published+'<p>'+esc(a.opinion)+'</p></div>':''}${form}`)
  if(r.notice)$('notice').dataset.filename=(r.file||'扣罚依据').replace(/\s/g,'').slice(0,80)+'_'+id+r.notice.extension
  if(admin&&!pending&&$('summary')){
-   const box=$('summary'),suggestion=await rec(id,'/summary')
+   const box=$('summary'),suggestion=await rec(id,'/summary'+(caseId?'?caseId='+encodeURIComponent(caseId):''))
    box.innerHTML=tag(suggestion.source)+'　复核摘要 · '+esc(suggestion.text)
  }
 }
@@ -576,7 +692,7 @@ async function ask(){
  turn.innerHTML=`<p><b>${esc(question)}</b></p><p class="muted">正在核验扣罚依据…</p>`
  answer.append(turn)
  try{
-  const data=await batch('ask?period='+period,{question, context:questionContext})
+  const data=await batch('ask?'+periodQuery(),{question, context:questionContext})
   if(!turn.isConnected)return
   questionContext=data.context
   turn.innerHTML=`<p class="mb"><b>${esc(question)}</b></p>${tag(data.source)}<p>${esc(data.text)}</p>
@@ -584,8 +700,8 @@ async function ask(){
     const id=row.id
     const label=data.follow_up
       ? '#'+id+' · '+row.item+' · '+num(row.effective)+' 分依据'
-      : '#'+id+' · '+num(row.points)+' 分依据'
-    return btn(label,'detail','link',id)
+      : '#'+id+' · '+(row.points!==row.effective?'原扣 '+num(row.points)+' 分，现扣 '+num(row.effective):num(row.points))+' 分依据'
+    return btn(((allMonths()&&state.months.length>1)||startMonth?month(row.period)+' · ':'')+label,'detail','link',id)
   }).join('')}`
   if(input.value.trim()===question)input.value=''
  }catch(e){
@@ -647,6 +763,17 @@ async function action(b){
  switch(act){
  case 'close':$('modal').close();return
  case 'refresh':return refresh()
+ case 'allMonths':
+   setRange()
+   sessionStorage.removeItem('deductionMode')
+   return refresh()
+ case 'singleMonth':
+   setRange()
+   sessionStorage.deductionMode='single'
+   return refresh()
+ case 'monthRange':
+   if(!startMonth){setRange(state.months[0],state.months.at(-1));return refresh()}
+   return
  case 'upload':return chooseImport()
  case 'pickFiles':$('files').click();return
  case 'older':return loadEvents(id)
@@ -656,11 +783,19 @@ async function action(b){
  case 'prompt':$('question').value=b.textContent;return ask()
  case 'ask':return ask()
  case 'category':return openCategory(id===activeCategory?'':id)
+ case 'exportDetails':return exportDetails(id,b)
  case 'object':
    await detail(id)
    if($('appealForm')){$('appealForm').hidden=false;$('reason').focus()}
    return
  case 'detail':return detail(id)
+ case 'lineReview':return detail(...id.split('_'))
+ case 'clearLines':updateSelection(false);return
+ case 'submitLines':{
+   const lineIds=[...document.querySelectorAll('#modal input[name=lineId]:enabled:checked')].map(x=>x.value)
+   await rec(id,'/submit',{kind:'lines',lineIds,reason:$('lineReason').value})
+   break
+ }
  case 'saveNotice':return saveNotice(id)
  case 'openNotice':return readNotice(id,true)
  case 'downloadNotice':return readNotice(id,false)
@@ -668,11 +803,11 @@ async function action(b){
  case 'submit':await rec(id,'/submit',{kind:'appeal',reason:$('reason').value});break
  case 'confirm':await rec(id,'/submit',{kind:'confirm'});break
  case 'resolve':
-   await rec(id,'/resolve',{decision:$('decision').value,opinion:$('opinion').value});break
+   await rec(id,'/resolve',{decision:$('decision').value,opinion:$('opinion').value,caseId:$('decision').dataset.case||undefined});break
  default:return
  }
  $('modal').close();await refresh()
- toast(({submit:'异议已提交，请等待稽核复核',confirm:'已确认该笔记录',resolve:'正式结果已发布'})[act])
+ toast(({submitLines:'已提交所选明细，等待稽核复核，分数未变',submit:'异议已提交，请等待稽核复核',confirm:'已确认该笔记录',resolve:'正式结果已发布'})[act])
 }
 function fail(e){
  if($('modal').open)$('modalError').textContent=e.message
@@ -685,7 +820,19 @@ document.addEventListener('click',async e=>{
  try{await action(b)}catch(e){fail(e)}finally{b.disabled=false}
 })
 document.addEventListener('change',e=>{
- if(e.target.id==='period'){activeCategory=undefined;period=sessionStorage.period=e.target.value;refresh(true).catch(fail)}
+ if(e.target.id==='selectAllLines')updateSelection(e.target.checked)
+ if(e.target.name==='lineId')updateSelection()
+ if(['period','singlePeriod'].includes(e.target.id)){if(!startMonth&&!allMonths())activeCategory=undefined;period=sessionStorage.period=e.target.value;refresh(true).catch(fail)}
+ if(e.target.id==='fromMonth'||e.target.id==='toMonth'){
+   const start=$('fromMonth').value,end=$('toMonth').value
+   if(start>end || !state.months.includes(start) || !state.months.includes(end)){
+     $('fromMonth').value=startMonth
+     $('toMonth').value=endMonth
+     return toast('请选择有效账期，起始月份不能晚于结束月份。')
+   }
+   setRange(start,end)
+   refresh().catch(fail)
+ }
  if(e.target.id==='files'){upload([...e.target.files]).catch(fail);e.target.value=''}
 })
 document.addEventListener('dragover',e=>{e.preventDefault();$('drop')?.classList.add('over')})
