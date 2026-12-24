@@ -69,10 +69,10 @@ def run(page):
         detail=rec+str(rid)
         assert staff["rows"][0]["points"]==3.9
         click("我为什么被扣分？")
-        see("最常见的是")
+        see("合计扣")
         click("为什么扣了我 3.9 分？")
         see("涉及 13 户")
-        last_answer=page.locator("#answer .answer").last
+        last_answer=page.locator("#answer .answer").first
         expect(last_answer.locator("button")).to_have_count(1)
         last_answer.get_by_role("button",name=f"#{rid} · 3.9 分依据",exact=True).click()
         expect(page.locator(".phones span")).to_have_count(13)
@@ -92,7 +92,8 @@ def run(page):
         denied("upload",{})
         assert call(base+"publish",{"confirmed":True})[0]==404
         denied(detail+"/resolve",{"decision":"cancel","opinion":"x"})
-        click("查别人的扣分")
+        page.fill("#question","查别人的扣分")
+        click("提问")
         see("超出权限")
         log("Employee verified",rid,"masked 13; denied employee calls, duplicate appeal")
         role("manager")
@@ -108,7 +109,8 @@ def run(page):
         denied(detail+"/summary")
         denied(detail+"/resolve",{})
         assert call(base+"publish",{})[0]==404
-        click("查询其他部门")
+        page.fill("#question","查询其他部门")
+        click("提问")
         see("超出权限")
         role("admin")
         click("申诉复核（1）")

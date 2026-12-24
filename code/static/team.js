@@ -1,4 +1,5 @@
 const manager=(()=>{
+ let expanded=false
  let person='', category='', query='', criteria={}, departmentCriteria={}, listed=[], version=0
  const scopeText=d=>!d.months.length?'暂无扣罚账期':(criteria.period?'单月':criteria.start?'自选区间':'全部月份')+' · '+spanLabel(d.start,d.end)
  const select=(id,label,months,value,blocked)=>`<select id="${id}" aria-label="${label}">${months.map(m=>
@@ -18,6 +19,42 @@ const manager=(()=>{
  const teamButton=(action,text,id='',style='')=>`<button class="${style}" data-team="${action}" data-id="${id}">${esc(text)}</button>`
  const display=v=>esc(v||'原表未提供')
  const nameOf=p=>esc(p.name||p.hint)
+ function dashboard(d){
+   const colors=['#42dcff','#8e84ff','#ffb45b']
+   const pct=x=>d.total?100*x/d.total:0
+   let offset=0
+   const arcs=d.groups.map((g,i)=>{
+     const share=pct(g.points), start=offset
+     offset+=share
+     const len=share===100?100:share-Math.min(1.35,share*.18)
+     return share?`<circle cx="100" cy="100" r="76" fill="none" pathLength="100" stroke="${colors[i]}" stroke-width="21" stroke-dasharray="${len} 100" stroke-dashoffset="-${start}"><title>${g.label} · ${num(g.points)} 分</title></circle>`:''
+   }).join('')
+   const peak=Math.max(.01,...d.people.map(p=>p.total))
+   const waves=Array.from({length:24},(_,i)=>`<path d="M-10 ${73+i*2} Q105 ${-42+i*6} 220 ${70+i} T480 ${20+i*3}"/>`).join('')
+   return `<div class="viewBoard">
+    <section class="scoreGlow">
+      <h2>本部门有效扣分</h2>
+      <strong>${num(d.total)} <em>分</em></strong>
+      <div class="ledger" ${d.original==null?"hidden":""}>原扣 ${num(d.original??d.total)} <span>−</span> 复核返还 <b>${num(d.refund??0)}</b></div>
+      <svg viewBox="0 0 440 135" preserveAspectRatio="none" aria-hidden="true">${waves}</svg>
+      <div class="scoreStats"><div>有效扣罚<b>${d.count} 笔</b></div><div>有记录<b>${d.withRecords} 人</b></div><div>部门人数<b>${d.headcount} 人</b></div></div>
+    </section>
+    <section class="vizPanel composition"><h2>扣罚分布 <small>按有效分值</small></h2>
+     <div class="compositionBody"><div class="orbit">
+      <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke="#547093" stroke-width="4" stroke-dasharray="1 5" fill="none"/><circle cx="100" cy="100" r="76" fill="none" stroke="#203550" stroke-width="21"/>${arcs}</svg>
+      <div><b>${d.count}</b>有效笔数</div></div>
+      <div class="vizLegend">${d.groups.map((g,i)=>`<div style="--c:${colors[i]}"><i></i>${g.label}<b>${num(g.points)} 分</b><span>${pct(g.points).toFixed(1)}%</span></div>`).join('')}</div>
+     </div>
+    </section>
+    <section class="vizPanel comparison"><h2>人员扣分对比 <small>点击柱图查看明细</small></h2>
+     <div class="columns">${d.people.map(p=>`<button data-team="person" data-id="${p.person}" title="${nameOf(p)} · ${p.groups.map(g=>g.label+' '+num(g.points)+' 分').join(' / ')}">
+       <span class="plot"><b>${num(p.total)}</b>${p.groups.map((g,i)=>`<i style="height:${g.points/peak*76}%;--c:${colors[i]}"></i>`).join('')}</span>
+       ${nameOf(p)}<small>${esc(p.person)}${p.refund?' · 已返 '+num(p.refund):''}</small></button>`).join('')||'未找到匹配人员'}</div>
+    </section>
+    <section class="vizPanel scenarios"><h2>高频场景 <small>有效扣罚笔数</small></h2>
+    ${d.scenes.map(([title,n])=>`<div class="scenario"><span>${esc(title)}</span><b>${n} 笔</b><div><i style="width:${n/d.scenes[0][1]*100}%"></i></div></div>`).join('')||'暂无有效扣罚'}</section>
+   </div>`
+ }
  function directory(d){
    listed=d.people
    const rows=d.people.map(p=>`<tr data-team="person" data-id="${p.person}">
@@ -28,7 +65,7 @@ const manager=(()=>{
     ${p.groups.map(g=>`<td>${num(g.points)}</td>`).join('')}
     <td><b>${num(p.total)}</b></td>
     <td>${teamButton('person','查看明细',p.person,'link')}</td></tr>`).join('')
-   return `<section class="card teamDirectory">
+   return `${dashboard(d)}<details class="card teamDirectory" ${expanded?"open":""}><summary>人员查询与明细</summary>
     <div class="row mb"><h2>部门全员列表</h2><span class="muted">共 ${d.headcount} 人</span>
      <div class="space"></div>
      <form id="teamSearch" class="row"><label for="teamName">人员明细查询</label>
@@ -42,11 +79,8 @@ const manager=(()=>{
     <div class="scroll"><table><thead><tr><th>姓名 / 编号及队伍</th><th>违规事项</th><th>社会渠道</th><th>自有渠道</th><th>稽核处罚</th><th>有效扣分</th><th>操作</th></tr></thead>
      <tbody>${rows}</tbody></table></div>
     ${rows?'':'<div class="empty">该范围内未找到匹配人员</div>'}
-   </section>
-   <div class="grid split mt"><section class="card"><h2 class="mb">本部门扣罚分布</h2>
-    ${bars(d.groups.map(g=>[g.label,g.points,num(g.points)+' 分']))}
-    <h2 class="mb mt">高频场景</h2>${bars(d.scenes.map(([title,n])=>[title,n,n+' 笔']))}</section>
-    <section class="card ai"><h2>部门考核问答</h2><small>仅查询本部门汇总 · ${scopeText(d)}</small>
+   </details>
+   <div class="mt"><section class="card ai"><h2>部门考核问答</h2><small>仅查询本部门汇总 · ${scopeText(d)}</small>
     <div class="chips">${['本部门扣罚分布如何？','哪些场景最常见？'].map(q=>teamButton('prompt',q)).join('')}</div>
     <form id="teamQA"><textarea id="question" aria-label="问题" maxlength="200" placeholder="输入部门汇总问题"></textarea>
     <button class="primary mt">提问</button></form><div id="answer" aria-live="polite"></div></section></div>`
@@ -84,6 +118,8 @@ const manager=(()=>{
      ${evidence}</article>`
  }
  async function draw(){
+  const roster=document.querySelector('details.teamDirectory')
+  if(roster)expanded=roster.open
   const current=++version, session=token, batchId=state.active
   const valid=()=>version===current && token===session && role==='manager' && state?.active===batchId
   const body={...criteria,...(person?{person}:query?{query}:{})}
@@ -92,7 +128,7 @@ const manager=(()=>{
    const d=await batch('team',body)
    if(!valid())return
    const tools=(person?teamButton('back','返回人员列表'):'')+teamButton('refresh','刷新')
-   $('main').innerHTML=heading(esc(d.dept)+(person?' · 个人扣罚明细':' · 部门考核'),
+   $('main').innerHTML=heading(esc(d.dept)+(person?' · 个人扣罚明细':' · 部门考核看板'),
     '批次 #'+batchId+'　/　仅限授权部门 · 只读',tools)+
     filters(d)+(person?member(d):directory(d))
    if(person)window.scrollTo(0,0)
@@ -153,5 +189,5 @@ const manager=(()=>{
    }
    draw()
  })
- return ()=>{person=category=query='';criteria=departmentCriteria={};return draw()}
+ return ()=>{expanded=false;person=category=query='';criteria=departmentCriteria={};return draw()}
 })()

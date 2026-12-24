@@ -32,3 +32,87 @@
  .teamFilter{gap:8px}
  #teamSearch{width:100%}
 }
+
+/* Department overview */
+html:has(.viewBoard){
+ --blue:#58ddff;--muted:#99aec8;--line:#253c58;color:#eef6ff;
+ background:radial-gradient(ellipse at 72% 4%,#10294b,transparent 52%),#060e1d;
+ min-height:100%;font-variant-numeric:tabular-nums
+}
+body:has(.viewBoard){background:transparent}
+body:has(.viewBoard) :is(header,.card,.periodSwitch,button,input,select,textarea,th,.tag){
+ background:#101f36;color:#d7e8ff;border-color:#2a4260;box-shadow:none
+}
+body:has(.viewBoard) :is(h1,h2,.brand){color:#f3f8ff}
+body:has(.viewBoard) :is(button:hover,button[aria-pressed=true],button.primary){
+ background:#153d60;color:#64e3ff;border-color:#378bb0
+}
+body:has(.viewBoard) .bar{height:60px}
+body:has(.viewBoard) .heading{margin:20px 0 10px}
+body:has(.viewBoard) .teamDirectory tr:hover{background:#162e49}
+body:has(.viewBoard) .teamDirectory summary{cursor:pointer;font-weight:600;color:#88deff}
+body:has(.viewBoard) .teamDirectory[open] summary{margin-bottom:18px}
+.viewBoard{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.viewBoard section{
+ border-radius:19px;border:1px solid #253f5c;min-width:0;padding:22px 25px;
+ background:linear-gradient(120deg,#11243eeb,#0c172df5);box-shadow:inset 0 1px #ffffff07
+}
+.viewBoard h2{font-size:17px;display:flex;align-items:center;gap:10px;margin:0;font-weight:600}
+.vizPanel h2:before{content:'';height:16px;width:4px;background:#41dcff;border-radius:3px;box-shadow:0 0 13px #26d7ff88}
+.viewBoard small{font-size:12px;font-weight:400;color:#9eb5cc;margin-left:auto}
+.viewBoard .scoreGlow{grid-column:span 5;position:relative;overflow:hidden;display:flex;flex-direction:column;
+ background:radial-gradient(ellipse at 85% 58%,#085a91,transparent 63%),linear-gradient(120deg,#123c76,#0b2246 65%);border-color:#265988}
+.scoreGlow strong{font:650 clamp(48px,5vw,70px)/1.28 'Bahnschrift','Segoe UI',sans-serif;letter-spacing:-2px;color:white}
+.scoreGlow em{font:normal 17px 'Microsoft YaHei';color:#bbe6ff}
+.ledger{color:#c4daf2;font-size:14px}
+.ledger span{margin:0 7px}
+.ledger b{color:#6dffe2}
+.scoreGlow svg{position:absolute;bottom:60px;left:0;width:112%;height:31%;fill:none;stroke:#3cdfef;stroke-width:.65;opacity:.32;pointer-events:none}
+.scoreGlow>*:not(svg){z-index:1}
+.scoreStats{display:flex;justify-content:space-between;margin-top:auto;padding-top:29px;font-size:13px;color:#b5d3f0}
+.scoreStats b{display:block;font-size:21px;color:white}
+.composition,.comparison{grid-column:span 7}
+.compositionBody{display:flex;align-items:center;gap:6%;margin-top:12px}
+.orbit{width:40%;max-width:220px;position:relative}
+.orbit svg{display:block;width:100%;transform:rotate(-90deg);filter:drop-shadow(0 0 9px #44dafa34)}
+.orbit div{position:absolute;inset:0;display:grid;align-content:center;text-align:center;font-size:12px;color:#a6c3de}
+.orbit b{color:white;font:600 38px/1.2 'Segoe UI'}
+.vizLegend{flex:1}
+.vizLegend div{display:flex;align-items:center;gap:9px;padding:16px 0;font-size:14px}
+.vizLegend div+div{border-top:1px solid #243c54}
+.vizLegend i{background:var(--c);width:10px;height:10px;border-radius:3px;box-shadow:0 0 10px var(--c)}
+.vizLegend b{margin-left:auto;color:var(--c);font-size:16px}
+.vizLegend span{width:55px;text-align:right;color:#a6bfd7}
+.columns{display:flex;overflow-x:auto;margin-top:14px;background:repeating-linear-gradient(to bottom,transparent 0 40px,#29405c88 40px 41px) top/100% 165px no-repeat}
+body:has(.viewBoard) .columns button{flex:1 0 88px;border:0;padding:0 2px 6px;border-radius:8px;background:transparent;font-size:14px}
+body:has(.viewBoard) .columns button:hover{background:#48cbff12;transform:none}
+.columns small{display:block;font-size:11px}
+.plot{height:165px;display:flex;flex-direction:column;align-items:center;justify-content:end;border-bottom:1px solid #46617b;margin-bottom:9px}
+.plot b{color:white;font-size:16px;padding-bottom:4px}
+.plot i{width:38%;max-width:55px;background:linear-gradient(90deg,#0002,#fff2,transparent),var(--c);box-shadow:inset 0 -1px #06183555}
+.plot i:first-of-type{border-radius:5px 5px 0 0}
+.scenarios{grid-column:span 5}
+.scenario{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:13px;margin-top:13px}
+.scenario b{color:#92ecff}
+.scenario div{grid-column:1/-1;height:7px;border-radius:6px;background:#1b3250}
+.scenario i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#3875ff,#40e6f4);box-shadow:0 0 12px #36e2ff33}
+@media(prefers-reduced-motion:no-preference){
+ .plot,.scenario i{animation:growViz .6s ease-out;transform-origin:bottom}
+ .scenario i{transform-origin:left;animation-name:extendViz}
+ @keyframes growViz{from{transform:scaleY(.1);opacity:.2}}
+ @keyframes extendViz{from{transform:scaleX(0)}}
+}
+@media(max-width:980px){
+ .viewBoard section{grid-column:1/-1;padding:18px}
+ .scoreGlow svg{left:30%;width:80%}
+ .compositionBody{justify-content:space-evenly}
+ .vizLegend{max-width:380px}
+}
+@media(max-width:540px){
+ .compositionBody{flex-direction:column}
+ .orbit{width:54%}
+ .vizLegend{width:100%}
+ .vizLegend div{padding:8px 0}
+ .viewBoard h2{font-size:15px}
+ .viewBoard small{font-size:11px}
+}

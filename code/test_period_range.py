@@ -235,6 +235,7 @@ def run(folder):
             expect(p.locator("#loginPage")).to_be_visible()
             login(p,"manager")
             expect(p.locator("#main")).to_contain_text("扣罚分布")
+            p.locator(".teamDirectory summary").click()
             expect(p.locator("#teamSearch")).to_be_visible()
             button("单月").click()
             expect(p.locator("#main")).to_contain_text("19.6 分")

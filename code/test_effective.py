@@ -95,6 +95,7 @@ def run(folder):
             expect(a.locator("#main")).to_contain_text("当前生效")
             expect(e.locator(".hero .value")).to_have_text("61.9")
             expect(m.locator(".teamDirectory .row b")).to_have_text("3 分")
+            m.locator(".teamDirectory summary").click()
             m.locator(".nameLink").click()
             expect(m.locator("#teamTotal")).to_have_text("3 分")
             def put(data):

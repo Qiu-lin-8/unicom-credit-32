@@ -41,7 +41,9 @@ def summary(rows):
     stats = aggregate(rows)
     by_kind = {group["category"]:group for group in stats["groups"]}
     entries = [dict(by_kind[kind],key=k,label=title) for k,(kind,title) in EMPLOYEE_CATEGORIES.items()]
-    return dict(total=stats["total"],count=stats["count"],groups=entries)
+    original = round(sum(r["points"] for r in rows), 5)
+    return dict(total=stats["total"],count=stats["count"],groups=entries,
+                original=original, refund=round(original-stats["total"], 5))
 
 
 def directory(members, allowed, rows, query):

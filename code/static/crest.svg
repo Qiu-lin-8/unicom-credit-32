@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+ <defs>
+  <linearGradient id="edge" x1=".18" y1="0" x2=".75" y2="1">
+   <stop stop-color="#fff"/><stop offset=".19" stop-color="#93eeff"/><stop offset=".38" stop-color="#4087ff"/><stop offset=".57" stop-color="#ccfbff"/><stop offset=".77" stop-color="#92a4fc"/><stop offset="1" stop-color="#fff"/>
+  </linearGradient>
+  <linearGradient id="glass" x1=".23" y1="0" x2=".82" y2="1">
+   <stop stop-color="#fff" stop-opacity=".98"/><stop offset=".19" stop-color="#adf6ff" stop-opacity=".8"/><stop offset=".49" stop-color="#5eacff" stop-opacity=".55"/><stop offset=".79" stop-color="#535afa" stop-opacity=".46"/><stop offset="1" stop-color="#98f5ff" stop-opacity=".97"/>
+  </linearGradient>
+  <linearGradient id="side" x1="0" y1="0" x2=".28" y2="1">
+   <stop stop-color="#5b96ff"/><stop offset=".32" stop-color="#4461dc"/><stop offset=".55" stop-color="#2d65e2"/><stop offset=".86" stop-color="#bfb9ff"/><stop offset="1" stop-color="#2d5bce"/>
+  </linearGradient>
+  <linearGradient id="light" x1="0" y1=".15" x2=".83" y2=".83">
+   <stop stop-color="white" stop-opacity=".95"/><stop offset=".5" stop-color="#ceffff" stop-opacity=".15"/><stop offset=".83" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#95f6ff" stop-opacity=".7"/>
+  </linearGradient>
+  <linearGradient id="face" x1=".25" y1="0" x2=".63" y2="1">
+   <stop stop-color="#bdfbff"/><stop offset=".36" stop-color="#4ab4ff"/><stop offset=".75" stop-color="#4164ec"/><stop offset="1" stop-color="#567aff"/>
+  </linearGradient>
+  <linearGradient id="tick" x1=".2" y1="0" x2=".66" y2=".87">
+   <stop stop-color="white"/><stop offset=".61" stop-color="#edfdff"/><stop offset="1" stop-color="#93e7ff"/>
+  </linearGradient>
+  <filter id="shade" x="-40%" y="-40%" width="180%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+  <path id="crest" d="M119 20Q126 19 132 22L196 49Q207 54 207 67V108Q206 175 136 213Q126 219 117 216Q36 190 36 114V73Q36 61 46 56Z"/>
+  <path id="check" d="M82 119L109 144L164 82"/>
+ </defs>
+ <g transform="rotate(10 120 120) translate(1 -1)">
+  <use href="#crest" fill="#0725a9" opacity=".44" filter="url(#shade)" transform="translate(-7 13)"/>
+  <use href="#crest" transform="translate(-7 6)" fill="url(#side)" stroke="#accfff" stroke-width="1.4"/>
+  <use href="#crest" fill="url(#glass)" stroke="url(#edge)" stroke-width="3"/>
+  <use href="#crest" fill="url(#face)" stroke="#e5ffff" stroke-opacity=".8" stroke-width="1.6" transform="translate(17 16) scale(.86)"/>
+  <use href="#crest" fill="url(#light)" transform="translate(17 16) scale(.86)"/>
+  <path d="M124 35L127 202Q51 173 49 116V76Q49 68 57 64Z" fill="#fafcff" opacity=".18"/>
+  <path d="M49 120C91 114 161 65 189 60Q193 62 193 70V79C146 107 113 138 58 153Z" fill="#aeedff" opacity=".16"/>
+  <path d="M38 100V73Q38 63 48 58L119 22M204 111Q200 175 133 212" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+   <use href="#check" stroke="#1846ae" stroke-width="26" filter="url(#shade)" transform="translate(-1 10)"/>
+   <use href="#check" stroke="#307be1" stroke-width="24" transform="translate(-3 5)"/>
+   <use href="#check" stroke="#8ecaff" stroke-width="24" transform="translate(-2 3)"/>
+   <use href="#check" stroke="#fff" stroke-width="23"/>
+   <use href="#check" stroke="url(#tick)" stroke-width="21"/>
+  </g>
+ </g>
+ <g fill="#fff"><path d="M48 23Q50 41 66 42Q50 43 48 61Q46 44 30 42Q46 40 48 23Z"/><path d="M191 153Q193 169 207 171Q193 174 191 189Q189 174 175 171Q189 169 191 153Z"/><circle cx="207" cy="146" r="2.6"/><circle cx="73" cy="24" r="2"/></g>
+</svg>

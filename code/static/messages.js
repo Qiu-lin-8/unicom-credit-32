@@ -15,6 +15,8 @@ async function loadInbox(){
  if(!panel)return
  const data=await api('inbox')
  if(panel!==$('inbox') || state.active!==data.batch)return
+ const bell=document.querySelector('.inboxBadge')
+ if(bell)bell.dataset.count=String(data.messages.length)
  panel.innerHTML=`<div class="row"><h2>站内通知</h2>${tag(data.messages.length+' 条',data.messages.length?'':'gray')}
  <div class="space"></div><small>批次 #${data.batch}　·　${esc(data.person)}</small></div>`+
  (data.messages.length?'<div class="mailHistory">'+data.messages.map((m,i)=>`

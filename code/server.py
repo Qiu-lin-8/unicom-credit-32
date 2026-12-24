@@ -18,6 +18,7 @@ from flask import Flask, abort, g, request, send_file
 from itsdangerous import BadSignature, URLSafeSerializer
 from werkzeug.exceptions import HTTPException
 import department
+import personal_agent
 from importer import EMPLOYEE_CATEGORIES, KINDS, parse_sources, combine, assemble, AUDIT, SOCIAL, OWN, OWN_KEYS, PENDING, clean, scene_name
 from assistant_ai import aggregate, explain, mapping_advice, review_advice
 import line_appeals
@@ -107,8 +108,8 @@ def authorize():
     if g.mailbox and request.endpoint not in ("state", "inbox", "logout"):
         deny()
     allowed = {"events":{"before"}, "overview":{"period","summary"}, "ask":{"period"},
-               "category_rows":{"period"}, "employee_export":{"period"}, "summary":{"caseId"}}
-    if g.role == "employee" and request.endpoint in ("overview","category_rows","employee_export","ask"):
+               "category_rows":{"period"}, "employee_export":{"period"}, "journal":{"period"}, "summary":{"caseId"}}
+    if g.role == "employee" and request.endpoint in ("overview","category_rows","employee_export","ask","journal"):
         allowed[request.endpoint].update(("all","from","to"))
         if request.endpoint == "overview":
             allowed["overview"].add("scorePeriod")
@@ -132,7 +133,7 @@ def select_periods():
         abort(400,"账期参数不能重复。")
     if "all" in args and (args["all"]!="1" or any(k in args for k in ("from","to","period"))):
         abort(400,"全部月份不能同时指定单月或区间。")
-    if (g.role=="employee" and request.endpoint in ("overview","category_rows","employee_export","ask")
+    if (g.role=="employee" and request.endpoint in ("overview","category_rows","employee_export","ask","journal")
             and not any(k in args for k in ("period","from","to"))):
         months = sorted({r["period"] for r in visible_rows(g.data)})
         if months:
@@ -648,7 +649,7 @@ def public_row(r, action, cases, detail=False):
     info = {k:r[k] for k in ("id","category","period","points","item","units","status","row","dept")}
     info["action"] = dict(action) if action else None
     info["cases"] = cases if detail else [
-        dict(caseId=c["caseId"],published=c["published"],refund=c["refund"],opinion=c["opinion"],count=len(c["items"]))
+        dict(caseId=c["caseId"],submitted=c["submitted"],published=c["published"],refund=c["refund"],opinion=c["opinion"],count=len(c["items"]))
         for c in cases]
     returned = sum((Decimal(str(c["refund"] or 0)) for c in cases if c["published"]), Decimal(0))
     if action and action["published"]:
@@ -725,6 +726,30 @@ def employee_export(bid,key):
                      download_name=f"本人扣罚明细_{period_label}_{label}_批次{bid}.xlsx",
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
+
+def review_actions(row):
+    if row["action"] and row["action"]["reason"]:
+        return [row["action"]]
+    return row["cases"]
+
+
+@app.get("/api/b/<int:bid>/journal")
+def journal(bid):
+    """Owner-only index. Fetch evidence, files and opinions on explicit selection."""
+    require("employee")
+    keys = {label:key for key,(label,_) in EMPLOYEE_CATEGORIES.items()}
+    records = []
+    for row in scoped():
+        actions = review_actions(row)
+        records.append(dict(
+            id=row["id"], period=row["period"], item=row["item"], units=row["units"],
+            kind=keys[row["category"]], points=row["points"], effective=row["effective"],
+            confirmed=bool(row["action"] and not row["action"]["reason"]),
+            pending=sum(not a["published"] for a in actions),
+            published=sum(bool(a["published"]) for a in actions),
+            reviewedAt=max((a["published"] or a["submitted"] for a in actions), default=None)))
+    return dict(records=records, start=g.start, end=g.end)
+
 @app.get("/api/b/<int:bid>/overview")
 def overview(bid):
     visible = scoped(include_score_month=True)
@@ -733,20 +758,30 @@ def overview(bid):
     if g.role == "manager":
         return dict(dept=g.dept, **stats)
     profile = g.data["profiles"].get(g.person, {"dept":"本批次无本人记录", "team":""})
-    score = None
+    score = initial = None
     monthly = [r for r in visible if r["period"] == g.period]
     refund = round(sum(r["points"]-r["effective"] for r in monthly),5)
-    if monthly and g.person and g.period=="202607" and g.data["demo_period"]=="202607":
-        score = round(app.config["JULY"] + refund,5)
+    if monthly and g.person:
+        # A separate synthetic showcase can supply a monthly baseline. Normal imports
+        # have no monthly score source except the existing July demo example.
+        initial = app.config.get("SAMPLE_BASELINES", {}).get(g.period)
+        if initial is None and g.period=="202607" and g.data["demo_period"]=="202607":
+            initial = app.config["JULY"]
+        if initial is not None:
+            score = round(initial + refund,5)
     result = dict(profile=profile,score=score,low=score is not None and score < 60,
                   startPeriod=g.start,endPeriod=g.end,scorePeriod=g.period,
                   monthlyTotal=aggregate(monthly)["total"] if g.range_filter else stats["total"],
-                  refund=refund, initial=app.config["JULY"] if score is not None else None,**stats)
+                  refund=refund, initial=initial,**stats)
     if request.args.get("summary") == "1":
         groups = {group["category"]:group for group in stats["groups"]}
         result["groups"] = [dict(groups[kind], key=key, label=label)
                             for key, (kind,label) in EMPLOYEE_CATEGORIES.items()]
         result.pop("scenes")
+        result["ledger"] = personal_agent.ledger(rows)
+        result["series"] = personal_agent.series(rows)
+        result["monthCount"] = sum(r["effective"]>0 for r in monthly)
+        result["outstanding"] = sum(not a["published"] for r in rows for a in review_actions(r))
         result["has39"] = any(r["points"] == 3.9 for r in rows)
         reviewed = {r["category"] for r in rows if (r["action"] and r["action"]["published"])
                     or any(c["published"] for c in r["cases"])}
@@ -958,7 +993,7 @@ def get_notice(bid, rid):
 FOLLOW_UP = re.compile(r"这里面|这当中|这些|其中|刚才|上一问|上面|这几笔|这笔|这条|这一笔")
 
 
-def check_question(q):
+def check_question(q, guided=False):
     q = re.sub(r"\s+","",clean(q)).lower()
     if g.role=="manager":
         q = q.replace(g.dept,"")
@@ -970,6 +1005,10 @@ def check_question(q):
         deny()
     if g.role == "employee" and re.search(r"部门|团队|公司|全体|排名榜|名单|大家|经理|负责人|渠道经理|谁|他|她",q):
         deny()
+    if guided:
+        if re.search(r"张三|李四|王五|同学|同事|领导|同组|全体|其他人|组员",q):
+            deny()
+        return
     # Accept locally understood intents only. Unrecognised names never reach a model.
     vocabulary = ("本部门 我们 部门 咱们 本人 自己 这笔 这条 这一笔 这次 当月 这个月 本月 账期 "
         "为什么 为啥 咋 怎么 哪些 哪个 哪类 哪种 哪一类 哪里 几笔 几分 多少 什么 原因 哪儿 主要 最高 最多 最常见 如何 "
@@ -996,14 +1035,22 @@ def check_question(q):
 @app.post("/api/b/<int:bid>/ask")
 def ask(bid):
     require("manager", "employee")
-    obj = fields("question", "rid", "context")
+    obj = fields("question", "rid", "context", "guided")
+    guided = obj.get("guided") is True
+    if "guided" in obj:
+        require("employee")
+        if not guided or "rid" in obj:
+            abort(400, "请使用本人问答入口。")
     if "context" in obj:
         require("employee")
     question = clean(message(obj,"question"))
-    check_question(question)
+    check_question(question, guided)
     identity = [bid, g.start, g.end, g.role, g.person]
-    follow_up = g.role == "employee" and bool(FOLLOW_UP.search(question)) and (
-        bool(obj.get("context")) or not ("rid" in obj or "#" in question)
+    if guided:
+        identity.append("personal")
+    follow_pattern = personal_agent.FOLLOW if guided else FOLLOW_UP
+    follow_up = g.role == "employee" and bool(follow_pattern.search(question)) and (
+        guided or bool(obj.get("context")) or not ("rid" in obj or "#" in question)
     )
     previous_ids = set()
     if follow_up:
@@ -1017,6 +1064,16 @@ def ask(bid):
         if context_identity != identity:
             abort(400, "身份或账期已变更，请重新查询后追问。")
         previous_ids = set(previous)
+
+    if guided:
+        try:
+            result = personal_agent.query(scoped(), question, previous_ids if follow_up else None, detail=record)
+        except PermissionError:
+            deny()
+        except personal_agent.Clarify as exc:
+            abort(400, str(exc))
+        result["context"] = app.question_signer.dumps([identity, result["evidence"]])
+        return result
 
     reference = re.search(r"#\s*(\d+)",question)
     requested_total = None

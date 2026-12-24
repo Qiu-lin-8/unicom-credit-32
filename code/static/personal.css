@@ -1,0 +1,180 @@
+/* Personal workspace. Large text and interactive targets follow the system font. */
+:root:has(.personalHome),:root:has(#loginPage:not([hidden])){
+ --blue:#066bef;--ink:#111d35;--muted:#606e85;--line:#e6ebf3;--surface:white;
+ --track:#eaf0f8;--float:rgba(255,255,255,.86);
+ --hair:0 0 0 .6px #334f7a0d,0 6px 24px -10px #25446e16;
+ --safe:env(safe-area-inset-bottom,0px);
+ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;
+ background:#f3f5fa;color:var(--ink);font-variant-numeric:tabular-nums;
+ -webkit-text-size-adjust:100%;scroll-padding-bottom:calc(100px + var(--safe))
+}
+body:has(.personalHome),body:has(#loginPage:not([hidden])){
+ min-height:100dvh;background:radial-gradient(ellipse 87% 440px at 60% -85px,#e1eeff 3%,transparent 93%);padding-top:env(safe-area-inset-top,0px)
+}
+body:has(.personalHome){display:flex;flex-direction:column}
+body:has(.personalHome)>header{order:2;background:transparent;border:0;margin-bottom:calc(112px + var(--safe))}
+body:has(.personalHome)>footer,body:has(.personalHome)>header :is(.unit,.brand,.space){display:none}
+body:has(.personalHome) .bar{height:auto;justify-content:center}
+body:has(.personalHome) #logout{padding:10px 15px;background:transparent;color:var(--muted);border:none}
+body:has(.personalHome) #accountBar{font-size:13px;color:var(--muted)}
+body:has(.personalHome) #toast{bottom:calc(104px + var(--safe));font-size:14px;border-radius:20px}
+body:has(.personalHome) #main{padding:0;width:min(100% - 32px,1080px);margin:0 auto}
+.personalHome{--pad:18px;--curve:24px;--gap:14px;position:relative}
+.personalHome [hidden]{display:none!important}
+.personalHome button,body:has(.personalHome) #modal button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s,transform .15s}
+.personalHome button:active,body:has(.personalHome) #modal button:active{transform:scale(.974)}
+.personalHome button:focus-visible,.personalHome input:focus-visible{outline:3px solid #69affd;outline-offset:1px}
+.personalHome button:disabled{opacity:.68}
+.personalHome :is(input,select,textarea),body:has(.personalHome) dialog textarea{font-size:16px}
+.srOnly{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.symbol{display:block;width:22px;height:22px;flex-shrink:0}
+.personalTitle,.personalHome .iconButton,.pageTitle,.pageTitle button,.personalHome .analysisHead,.walletTop,.walletFoot,.walletScore,.walletLabel,.scoreDate,.accountMeta,.journalMeta,.recordSearch,.monthlyStats{display:flex;align-items:center}
+.personalHome .personalTitle{height:70px;gap:0;margin:0}
+.personalTitle img{border-radius:9px;box-shadow:0 4px 10px -4px #0377ff85}
+.personalTitle h1{font-weight:720;font-size:21px;letter-spacing:-.7px;margin:0 9px}
+.personalTitle h1 span{margin:0 2px}
+.sampleMode{color:#526f97;border:1px solid #bdcde238;background:#e3ecfa;font-size:11px;border-radius:6px;line-height:1.55;padding:0 5px}
+.personalHome .iconButton,.pageTitle button,.accountMeta button{
+ border:0;background:none;padding:0;min-width:44px;height:44px;justify-content:center;color:inherit;position:relative
+}
+.personalTitle .iconButton:last-child,.analysisHead .iconButton{margin-right:-9px}
+.personalTitle .iconButton .symbol{width:22px;height:22px}
+.personalTitle .iconButton:first-of-type{color:var(--muted)}
+.inboxBadge[data-count]:not([data-count="0"]):after{content:'';position:absolute;background:#ff4343;width:8px;height:8px;border:2px solid var(--surface);right:9px;top:9px;border-radius:50%}
+.personalHome .iconButton:hover,.pageTitle button:hover,.accountMeta button:hover{color:var(--blue)}
+.personalHome .homeLayout{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.personalHome .homeLayout>*{min-width:0}
+.personalHome h2{font-size:19px;font-weight:680;line-height:1.36;letter-spacing:-.45px}
+.personalHome .wallet{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;color:white;
+ background:radial-gradient(ellipse 45% 73% at 89% 14%,#83edff99,transparent),
+ radial-gradient(ellipse 76% 90% at 90% 98%,#5853fc,transparent),
+ linear-gradient(117deg,#094ad9 3%,#1177ff 56%,#4fb6ff 103%);
+ border-radius:calc(var(--curve) + 3px);padding:13px 21px 0;
+ box-shadow:0 14px 29px -15px #0b59e889,inset 0 1px 1px #ffffff70
+}
+.personalHome .wallet:before,.personalHome .wallet:after{display:none}
+.wallet .silk,.wallet .crystal{pointer-events:none;position:absolute;z-index:-1}
+.wallet .silk{inset:0;width:100%;height:100%}
+.wallet .crystal{width:43%;max-width:186px;top:-2%;right:1%;filter:drop-shadow(0 8px 12px #074bca28)}
+.walletTop{gap:9px;line-height:1}
+.scoreDate{position:relative;gap:3px;min-height:38px;font-weight:580;font-size:15px;letter-spacing:.15px}
+.scoreDate select{opacity:0;position:absolute;inset:0;width:100%;height:100%}
+.scoreDate:focus-within{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+.scoreDate .symbol{width:15px;height:16px;stroke-width:2.2}
+.sampleLabel{border:1px solid #ffffff38;background:#ffffff1a;padding:4px 7px;line-height:1;border-radius:7px;font-size:11px}
+.walletScore{gap:6px;align-items:baseline}
+.wallet .walletScore .value{margin:0;font:650 clamp(48px,14vw,64px)/1.09 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-2.2px;color:white}
+.walletScore span{font-size:16px;font-weight:500}
+.walletLabel{font-size:13px;gap:8px;color:#f1f7ff;margin:2px 0 15px;min-height:22px}
+.walletLabel .warning,.walletLabel .recovered{font-size:11px;padding:1px 7px;background:#fff4dd;color:#913c06;border-radius:6px}
+.walletLabel .recovered{color:#105942;background:#e6fff6}
+.walletFoot{justify-content:space-between;gap:5px;padding:13px 20px 15px;margin:auto -21px 0;position:relative;background:linear-gradient(105deg,#05299a59,#09269936);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid #ffffff32}
+.walletFoot>div{font-size:12px;color:#ecf6ff;line-height:1.4;flex:1;text-align:center;position:relative}
+.walletFoot>div+div:before{content:"";position:absolute;left:-2px;top:11%;height:78%;width:1px;background:#ffffff40}
+.walletFoot>div:first-child{text-align:left}
+.walletFoot>div:last-child{text-align:right;flex:.86}
+.walletFoot>div:last-child:before{left:9%}
+.walletFoot b,.personalHome .walletFoot h2{font-size:17px;display:block;font-weight:620;margin-top:4px;letter-spacing:0;line-height:1.25;color:white}
+.personalHome .analysisPane,.accountInfo,.personalHome #inbox,.journalEmpty,.personalHome .answer,.reviewStats,.personalHome #categoryDetail:not([hidden]){
+ background:var(--surface);box-shadow:var(--hair);border:0;border-radius:var(--curve);padding:var(--pad);margin:0
+}
+.personalHome .analysisPane{padding:15px var(--pad) 18px;position:relative;scroll-margin-top:10px}
+.analysisHead{justify-content:space-between;min-height:34px}
+.analysisHead .iconButton{color:var(--blue);margin-block:-7px}
+.analysisHead .symbol{width:19px}
+.personalHome .analysisPane .deductionFilter{margin:10px 0;display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.personalHome .deductionFilter>span.muted{display:none}
+.personalHome .periodSwitch,.segmented{background:#efeff4;border-radius:12px;padding:3px;gap:2px;width:100%;display:flex;align-items:center}
+.personalHome .periodSwitch button,.segmented button{
+ background:transparent;flex:1;min-height:32px;line-height:1.35;padding:6px 3px;border:0;font-weight:500;font-size:13px;letter-spacing:0;color:#475368;border-radius:9px
+}
+.personalHome .periodSwitch button[aria-pressed=true],.segmented button[aria-pressed=true]{background:var(--surface);box-shadow:0 3px 5px #1b253512,0 0 0 .5px #090c1c09;font-weight:650;color:var(--ink)}
+.personalHome .deductionFilter select{flex:1;width:100%;min-width:0;background:var(--surface);border:0;font-size:14px;color:var(--blue);padding:6px}
+.personalHome .monthBounds{width:100%}
+.personalHome .breakdown{display:flex;align-items:center;justify-content:space-between;gap:5%;padding:3px 0 11px}
+.personalHome .pointRing{width:39%;max-width:190px;flex-shrink:0;display:grid;place-items:center;position:relative;isolation:isolate}
+.pointRing>svg{width:100%;display:block;transform:rotate(-90deg)}
+.pointRing [data-jump]{cursor:pointer;transition:stroke-width .16s}
+.pointRing [data-jump]:hover{stroke-width:20px}
+.pointRing>span{position:absolute;max-width:81%;text-align:center;pointer-events:none;color:var(--muted);font-size:11px;letter-spacing:-.2px}
+.pointRing b{font:650 clamp(19px,5.7vw,27px)/1.36 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:block;color:var(--ink);letter-spacing:-.8px;overflow-wrap:anywhere}
+.pointRing b small{font:500 11px/1.4 system-ui;color:inherit}
+.categoryChoices{flex:1;min-width:0}
+.personalHome .deductionCard{
+ display:flex;position:relative;align-items:center;gap:6px;min-height:45px;width:100%;box-shadow:none;white-space:normal;
+ background:transparent;padding:8px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink)
+}
+.personalHome .deductionCard:last-child{border-bottom-color:transparent}
+.personalHome .deductionCard:hover,.personalHome .deductionCard[aria-expanded=true]{background:transparent;color:var(--blue);box-shadow:none}
+.personalHome .deductionCard .symbol{width:13px;height:16px;color:#a9b1bd;stroke-width:2.25}
+.personalHome .deductionCard[aria-expanded=true] .symbol{transform:rotate(90deg)}
+.personalHome .deductionCard strong{margin-left:auto;text-align:right;font-size:15px;letter-spacing:-.25px;color:inherit;white-space:normal;overflow-wrap:anywhere}
+.personalHome .deductionCard strong small{font-size:11px;display:none}
+.deductionCard i{display:block;flex-shrink:0;width:9px;height:9px;border-radius:50%}
+.deductionCard .portion{font-size:11px;color:var(--muted)}
+.personalHome .kindName{font-weight:510;font-size:13px;white-space:nowrap}
+.personalHome .monthPlot{padding-top:14px;border-top:1px solid var(--line)}
+.monthPlot h3{font-size:16px}
+.monthPlot .row{justify-content:space-between}
+.monthPlot small{font-size:11px}
+.plotScroll{overflow-x:auto;scrollbar-width:thin}
+.timeline{position:relative;display:flex;min-height:100px;--scale:88px;isolation:isolate;padding-bottom:23px}
+.timeline svg{position:absolute;top:0;left:0;z-index:-1;width:100%;height:var(--scale);background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 38%)}
+.timeline button{flex:1;position:relative;height:var(--scale);background:none;border:none;padding:0}
+.timeline button>*{position:absolute;font-size:11px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.timeline i{top:var(--pos);height:9px;width:9px;border-radius:50%;background:#fff;outline:2px solid #1683ff;outline-offset:-1px;margin-top:-4px;box-shadow:0 1px 7px #0066ee29}
+.timeline b{font-weight:600;color:#274873;line-height:14px;top:calc(var(--pos) - 22px)}
+.timeline span{bottom:-22px;color:var(--muted)}
+.timeline button:hover{background:#1387fc08}
+.timeline button:hover i{background:#147aff}
+.personalHome .accountMeta{gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.accountMeta>div:first-child{background:#e1efff;color:var(--blue);padding:11px;border-radius:50%}
+.accountMeta>div:nth-child(2){flex:1;overflow-wrap:anywhere}
+.accountMeta button{display:flex;align-items:center;color:var(--muted);font-size:13px;gap:3px}
+.accountMeta .symbol:last-child:not(:first-child),.accountMeta button .symbol{width:13px}
+.personalHome .snapshot{margin:15px 0 12px}
+.personalHome .snapshot .value{font-size:23px;line-height:1.25;margin:4px 0 0}
+.personalHome .accountInfo small{font-size:12px}
+
+.personalHome .dock{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,540px);display:flex;padding:7px 8px calc(7px + var(--safe));background:var(--float);backdrop-filter:blur(24px);border:1px solid var(--line);border-radius:21px 21px 0 0}
+.dock button{flex:1;position:relative;display:grid;justify-items:center;gap:3px;border:0;background:none;color:var(--muted);font-size:12px;padding:5px}
+.dock button[aria-current]{color:var(--blue);font-weight:700}
+.dock i{position:absolute;top:0;left:61%;background:#d83a3a;color:white;border-radius:99px;padding:0 5px;font-style:normal}
+.personalHome:not([data-screen=home]) .homeLayout,.personalHome:not([data-screen=mail]) #inbox,.personalHome:not(:is([data-screen=records],[data-screen=review])) .journal,.personalHome[data-screen=assistant] .homeLayout>:not(.employeeQA){display:none}
+.personalHome[data-screen=assistant] .homeLayout{display:grid}
+.pageTitle{gap:9px;padding-bottom:12px}
+.pageTitle .changeRange{height:44px;gap:3px;color:var(--blue)}
+.changeRange .symbol,.entry>.symbol{width:15px}
+.employeeQA{background:white;border-radius:24px;padding:15px;box-shadow:var(--hair)}
+.chatGreeting{display:none}
+[data-screen=assistant] .chatGreeting{display:grid;justify-items:center;gap:6px;padding:15px 0;text-align:center}
+.sparkOrb,.askIcon{color:var(--blue)}
+#askMe,.recordSearch{display:flex;align-items:center;gap:8px;background:#edf3fc;padding:6px 10px;border-radius:16px}
+#question,#findRecord{width:100%;min-width:0;border:0;background:none;padding:8px 0}
+.sendAsk{display:grid;place-items:center;border:0;border-radius:50%;background:var(--blue);color:white;width:38px;height:38px;padding:8px}
+.askIdeas{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.askIdeas button{font-size:12px;padding:6px 8px}
+.employeeQA #answer:not(:empty){margin-top:10px;max-height:440px;overflow:auto}
+.personalHome .answer{margin-bottom:9px;background:#f4f8ff;padding:13px}
+.proofTile,.mathReceipt{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;margin:8px 0}
+.mathReceipt{background:#e7efff;padding:10px;border-radius:12px}
+.mathReceipt b{padding-left:4px}
+.proofTile button{white-space:normal;text-align:left}
+.journal .segmented{margin:10px 0}
+.journalMeta{justify-content:space-between;color:var(--muted);font-size:12px;margin:12px 0;gap:8px}
+.monthTitle{margin:12px 0 5px}
+.entry{display:flex;align-items:center;gap:10px;width:100%;text-align:left;white-space:normal;margin:6px 0;padding:12px;border:0;border-radius:16px;box-shadow:var(--hair)}
+.entryIcon{background:color-mix(in srgb,var(--tone) 15%,white);color:var(--tone);padding:8px;border-radius:11px}
+.entry small,.entryValue b{display:block}
+.entryValue{margin-left:auto;white-space:nowrap;text-align:right}
+.entryValue s{font-size:12px;color:var(--muted)}
+.reviewStats{display:flex;gap:18px;justify-content:space-around}
+.reviewStats strong{display:block;font-size:25px}
+.journalEmpty{text-align:center;margin-top:10px}
+.journalEmpty .symbol{margin:auto;color:var(--blue)}
+.journalEmpty button{margin-top:10px}
+body:has(.personalHome) #modal{max-height:88dvh}
+@media(max-width:420px){.deductionCard .portion{display:none}.walletFoot{padding-inline:15px}.personalHome{--pad:14px}}
+@media(min-width:760px){body:has(.personalHome) #main{width:min(100% - 32px,530px)}}
+
